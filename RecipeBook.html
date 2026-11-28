@@ -44,6 +44,10 @@ aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-
 #list button{display:block;width:100%;text-align:left;border:0;background:none;padding:.6rem .7rem;border-radius:8px;cursor:pointer;min-height:44px}
 #list button:hover{background:var(--accent-soft)}
 #list button[aria-current="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+#list li{display:flex;gap:.25rem}
+#list li > button:first-child{flex:1;min-width:0}
+#list button.cart{flex:0 0 44px;width:44px;text-align:center;padding:0;border:1px solid transparent}
+#list button.cart[aria-pressed="true"]{color:var(--accent);font-weight:700;border-color:var(--line)}
 main{overflow:auto;padding:1.5rem 2rem 3rem}
 article{max-width:760px}
 article h2{font-size:2rem;line-height:1.2;margin:.2rem 0 .4rem}
@@ -255,8 +259,13 @@ function renderList() {
   const q = $('#q').value.trim();
   const shown = recipes.filter(r => matches(r, q)).sort((a, b) => a.title.localeCompare(b.title));
   $('#count').textContent = `${shown.length} of ${recipes.length} recipes`;
+  const inList = new Set(grocery());
   $('#list').replaceChildren(...shown.map(r => h('li', {},
-    h('button', { type: 'button', 'aria-current': r.id === currentId ? 'true' : 'false', onclick: () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(r.id, true); } }, r.title))));
+    h('button', { type: 'button', 'aria-current': r.id === currentId ? 'true' : 'false', onclick: () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(r.id, true); } }, r.title),
+    h('button', { type: 'button', class: 'cart', 'data-cart': r.id, 'aria-pressed': String(inList.has(r.id)),
+      'aria-label': inList.has(r.id) ? `Remove ${r.title} from grocery list` : `Add ${r.title} to grocery list`,
+      title: inList.has(r.id) ? 'In grocery list (tap to remove)' : 'Add to grocery list',
+      onclick: () => { toggleGrocery(r); document.querySelector(`[data-cart="${r.id}"]`)?.focus(); } }, inList.has(r.id) ? '✓' : '🛒'))));
 }
 function show(id, focus) {
   currentId = id;
@@ -367,13 +376,15 @@ function fmtNum(n) {
   return rest < .01 ? String(whole) : f ? (whole || '') + f[0] : String(+n.toFixed(2));
 }
 function combineAmounts(list) {
-  if (!list.length) return '';
-  const nums = list.map(parseAmount);
-  if (nums.every(Boolean) && nums.every(x => x.unit === nums[0].unit))
-    return `${fmtNum(nums.reduce((s, x) => s + x.n, 0))} ${nums[0].text}`.trim();
-  const seen = new Map();
-  for (const a of list) if (a && !seen.has(a.toLowerCase())) seen.set(a.toLowerCase(), a);
-  return [...seen.values()].join(' + ');
+  // add up every amount per unit ("1 Kg" + "1 Kg" + "500 g" -> "2.5 Kg"); keep other text ("As needed") once
+  const sums = new Map(), label = new Map(), other = new Map();
+  for (const a of list) {
+    const p = parseAmount(a);
+    if (p) { sums.set(p.unit, (sums.get(p.unit) || 0) + p.n); if (!label.has(p.unit)) label.set(p.unit, p.text); }
+    else if (a && !other.has(a.toLowerCase())) other.set(a.toLowerCase(), a);
+  }
+  if (sums.has('kg') && sums.has('g')) { sums.set('kg', sums.get('kg') + sums.get('g') / 1000); sums.delete('g'); }
+  return [...[...sums].map(([u, n]) => tidyUnits(`${fmtNum(n)} ${label.get(u)}`).trim()), ...other.values()].join(' + ');
 }
 // "Shredded cheddar cheese, grated (for garnish)" -> "Cheddar cheese"
 const PREP = /\b(chopped|minced|sliced|diced|crushed|cubed|julienned|wedged|quartered|shredded|grated|peeled|mashed|halved|finely|thinly|roughly|coarsely|fresh|pre-fried|beaten|cut into.*)\b/gi;
