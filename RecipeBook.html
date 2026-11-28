@@ -63,6 +63,11 @@ ol.steps li{margin-bottom:.6rem;padding-left:.25rem}
 .glist{padding-left:1.25rem}
 .glist li{margin:.35rem 0}
 .glist .btn{min-height:32px;padding:.1rem .55rem;margin-left:.4rem}
+.glist.edit{list-style:none;padding:0}
+.glist.edit li{display:flex;align-items:center}
+.glist.edit .field{min-height:40px;padding:.35rem .6rem;resize:none;overflow:hidden;line-height:1.4}
+.glist.edit .btn{min-height:40px}
+@media print{.glist.edit .btn,article > .btn{display:none}.glist.edit .field{border:0;padding:0;min-height:0}}
 dialog{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 form{display:flex;flex-direction:column;max-height:92vh}
@@ -318,7 +323,7 @@ const UNIT = { kilo: 'kg', kilos: 'kg', kg: 'kg', kgs: 'kg', g: 'g', gram: 'g', 
   tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp', clove: 'clove', cloves: 'clove', piece: 'piece', pieces: 'piece', ladle: 'ladle', ladles: 'ladle', ml: 'ml', can: 'can', cans: 'can', pack: 'pack', packs: 'pack' };
 // "1½ cups" -> {n: 1.5, unit: 'cup', text: 'cups'}; null if not a plain number + unit (ranges, "to taste"…)
 function parseAmount(a) {
-  const m = a.trim().match(/^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔⅛])?\s*([a-zA-Z]*)$/);
+  const m = a.trim().replace(/\s+each$/i, '').match(/^(\d+(?:\.\d+)?)?\s*([½¼¾⅓⅔⅛])?\s*([a-zA-Z]*)$/);
   if (!m || (!m[1] && !m[2])) return null;
   const unit = m[3].toLowerCase();
   if (unit && !UNIT[unit]) return null;
@@ -330,6 +335,7 @@ function fmtNum(n) {
   return rest < .01 ? String(whole) : f ? (whole || '') + f[0] : String(+n.toFixed(2));
 }
 function combineAmounts(list) {
+  if (!list.length) return '';
   const nums = list.map(parseAmount);
   if (nums.every(Boolean) && nums.every(x => x.unit === nums[0].unit))
     return `${fmtNum(nums.reduce((s, x) => s + x.n, 0))} ${nums[0].text}`.trim();
@@ -337,10 +343,17 @@ function combineAmounts(list) {
   for (const a of list) if (a && !seen.has(a.toLowerCase())) seen.set(a.toLowerCase(), a);
   return [...seen.values()].join(' + ');
 }
+// "Shredded cheddar cheese, grated (for garnish)" -> "Cheddar cheese"
+const PREP = /\b(chopped|minced|sliced|diced|crushed|cubed|julienned|wedged|quartered|shredded|grated|peeled|mashed|halved|finely|thinly|roughly|coarsely|fresh|pre-fried|beaten|cut into.*)\b/gi;
+function cleanName(item) {
+  const n = item.replace(/\(.*?\)/g, '').split(',')[0].replace(PREP, '').replace(/\s+/g, ' ').trim();
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+const isCount = a => /^\s*[\d½¼¾⅓⅔⅛]/.test(a); // drops "As needed", "To taste", "for garnish"
 function buildGrocery(rs) {
   const items = new Map();
   for (const r of rs) for (const i of r.ingredients) {
-    const name = i.item.replace(/\(.*?\)/g, '').split(',')[0].replace(/\s+/g, ' ').trim();
+    const name = cleanName(i.item);
     const key = name.toLowerCase();
     if (!key || /^water\b/.test(key)) continue; // nobody buys water
     if (!items.has(key)) items.set(key, { name, amounts: [], from: [] });
@@ -349,17 +362,50 @@ function buildGrocery(rs) {
     if (!it.from.includes(r.title)) it.from.push(r.title);
   }
   const groups = { 'Meats': [], 'Vegetables & Fruits': [], 'Grocery': [] };
-  for (const [key, it] of items) groups[aisle(key)].push(`${it.name} ${combineAmounts(it.amounts)} (${it.from.join(', ')})`.replace(/\s+\(/, ' ('));
-  for (const g of Object.values(groups)) g.sort((a, b) => a.localeCompare(b));
+  for (const [key, it] of items) {
+    const g = aisle(key);
+    // Meats: full amount; Veg & Fruits: only real counts; Grocery: no amount
+    const amt = g === 'Meats' ? combineAmounts(it.amounts) : g === 'Grocery' ? '' : combineAmounts(it.amounts.filter(isCount));
+    groups[g].push({ key, text: [it.name, amt, `(${it.from.join(', ')})`].filter(Boolean).join(' ') });
+  }
+  // apply the user's edits: changed text, removed lines, own lines
+  const ed = gEdits();
+  for (const [g, list] of Object.entries(groups)) {
+    groups[g] = list.filter(x => !ed.removed.includes(x.key)).map(x => ({ ...x, text: ed.text[x.key] ?? x.text }))
+      .sort((a, b) => a.text.localeCompare(b.text))
+      .concat(ed.added.filter(x => x.section === g).map(x => ({ key: x.id, text: x.text, own: true })));
+  }
   return groups;
+}
+const EKEY = 'recipeBook.groceryEdits.v1';
+const gEdits = () => ({ text: {}, removed: [], added: [], ...JSON.parse(localStorage.getItem(EKEY) || '{}') });
+const setEdits = ed => localStorage.setItem(EKEY, JSON.stringify(ed));
+function editItem(x, value) {
+  const ed = gEdits(), v = value.trim();
+  if (x.own) { const a = ed.added.find(a => a.id === x.key); if (a) a.text = v; if (!v) ed.added = ed.added.filter(a => a.id !== x.key); }
+  else if (!v) ed.removed.push(x.key);
+  else ed.text[x.key] = v;
+  setEdits(ed);
+}
+function removeItem(x) {
+  const ed = gEdits();
+  if (x.own) ed.added = ed.added.filter(a => a.id !== x.key); else ed.removed.push(x.key);
+  setEdits(ed); show(GROCERY); toast('Item removed');
+}
+function addItem(section) {
+  const ed = gEdits(), id = uid();
+  ed.added.push({ id, section, text: '' }); setEdits(ed); show(GROCERY);
+  document.querySelector(`[data-key="${id}"]`)?.focus();
 }
 function groceryText(rs, groups) {
   return [rs.map(r => r.title).join('\n'),
-    ...Object.entries(groups).filter(([, l]) => l.length).map(([g, l]) => `${g}:\n${l.join('\n')}`)].join('\n\n');
+    ...Object.entries(groups).map(([g, l]) => [g, l.filter(x => x.text)]).filter(([, l]) => l.length)
+      .map(([g, l]) => `${g}:\n${l.map(x => x.text).join('\n')}`)].join('\n\n');
 }
 function renderGrocery() {
   const rs = grocery().map(id => recipes.find(r => r.id === id));
   const groups = buildGrocery(rs);
+  const hasEdits = (e => Object.keys(e.text).length + e.removed.length + e.added.length > 0)(gEdits());
   $('#main').replaceChildren(h('article', {},
     h('button', { class: 'btn back', type: 'button', onclick: () => history.state ? history.back() : show(null) }, '← All recipes'),
     h('h2', {}, 'Grocery list'),
@@ -367,13 +413,23 @@ function renderGrocery() {
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', type: 'button', onclick: () => navigator.clipboard.writeText(groceryText(rs, groups)).then(() => toast('Grocery list copied'), () => toast('Could not copy')) }, 'Copy list'),
         h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print'),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Clear the whole grocery list?')) { setGrocery([]); show(GROCERY); toast('Grocery list cleared'); } } }, 'Clear list')),
+        hasEdits && h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Undo all your changes to this list?')) { setEdits({}); show(GROCERY); toast('Changes undone'); } } }, 'Undo my changes'),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Clear the whole grocery list?')) { setGrocery([]); setEdits({}); show(GROCERY); toast('Grocery list cleared'); } } }, 'Clear list')),
       h('h3', {}, 'Recipes'),
       h('ul', { class: 'glist' }, rs.map(r => h('li', {}, r.title, ' ',
         h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ${r.title} from grocery list`, onclick: () => toggleGrocery(r) }, '✕')))),
-      Object.entries(groups).filter(([, l]) => l.length).map(([g, l]) => [h('h3', {}, g), h('ul', { class: 'glist' }, l.map(t => h('li', {}, t)))])
+      Object.entries(groups).map(([g, l]) => [h('h3', {}, g),
+        h('ul', { class: 'glist edit' }, l.map(x => h('li', {},
+          h('textarea', { class: 'field', rows: 1, 'data-key': x.key, 'aria-label': `${g} item`, placeholder: 'Type an item…',
+            onchange: e => editItem(x, e.target.value), oninput: e => fit(e.target),
+            onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } }, x.text),
+          h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ${x.text || 'item'}`, onclick: () => removeItem(x) }, '✕')))),
+        h('button', { class: 'btn', type: 'button', onclick: () => addItem(g) }, `+ Add item to ${g}`)])
     ]));
+  document.querySelectorAll('.glist.edit textarea').forEach(fit);
 }
+// grow a one-line textarea so long items wrap instead of being cut off
+function fit(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
 $('#groceryBtn').onclick = () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(GROCERY, true); };
 setGrocery(grocery());
 
