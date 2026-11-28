@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Recipe Book</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<style>
+:root{
+  --bg:#faf7f2;--panel:#fff;--ink:#1f1a14;--muted:#5e554a;--line:#e4ddd2;
+  --accent:#a3401c;--accent-ink:#fff;--accent-soft:#f6e6dd;--danger:#b3261e;--focus:#1a5fd0;
+  --radius:10px;font-size:17px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17140f;--panel:#211d17;--ink:#f3ede4;--muted:#b5aa9b;--line:#3a332a;
+  --accent:#f0895f;--accent-ink:#1a0f08;--accent-soft:#3a2418;--danger:#ff8a80;--focus:#8ab4ff;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:0;background:var(--panel);padding:.5rem 1rem;z-index:10}
+.skip:focus{left:.5rem;top:.5rem}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header{display:flex;align-items:center;gap:.75rem;padding:.75rem 1.25rem;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:1.25rem;margin:0;margin-right:auto}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:.5rem .9rem;cursor:pointer;min-height:44px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.danger{color:var(--danger)}
+.layout{display:grid;grid-template-columns:minmax(260px,340px) 1fr;flex:1;min-height:0}
+@media (min-width:761px){body{display:flex;flex-direction:column;height:100vh}}
+aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.search{padding:.75rem}
+.search input{width:100%;padding:.6rem .8rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);min-height:44px}
+#count{padding:0 .9rem .4rem;color:var(--muted);font-size:.85rem;margin:0}
+#list{list-style:none;margin:0;padding:0 .5rem .75rem;overflow:auto}
+#list button{display:block;width:100%;text-align:left;border:0;background:none;padding:.6rem .7rem;border-radius:8px;cursor:pointer;min-height:44px}
+#list button:hover{background:var(--accent-soft)}
+#list button[aria-current="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+main{overflow:auto;padding:1.5rem 2rem 3rem}
+article{max-width:760px}
+article h2{font-size:2rem;line-height:1.2;margin:.2rem 0 .4rem}
+.desc{color:var(--muted);margin:0 0 .75rem}
+.meta{display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 1rem;padding:0;list-style:none}
+.meta li{background:var(--accent-soft);border-radius:999px;padding:.2rem .75rem;font-size:.9rem}
+.actions{display:flex;gap:.5rem;margin-bottom:1.25rem;flex-wrap:wrap}
+h3{font-size:1.1rem;margin:1.5rem 0 .5rem;padding-bottom:.25rem;border-bottom:2px solid var(--accent)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:.45rem .5rem;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+th{font-size:.85rem;color:var(--muted);font-weight:600}
+td:last-child,th:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol.steps{padding-left:1.5rem}
+ol.steps li{margin-bottom:.6rem;padding-left:.25rem}
+.notes{white-space:pre-wrap;background:var(--accent-soft);padding:.75rem 1rem;border-radius:var(--radius)}
+.empty{color:var(--muted);margin-top:3rem;text-align:center}
+dialog{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+form{display:flex;flex-direction:column;max-height:92vh}
+.form-head,.form-foot{padding:1rem 1.25rem;border-bottom:1px solid var(--line);display:flex;gap:.5rem;align-items:center}
+.form-head h2{margin:0;font-size:1.25rem}
+.form-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+.form-body{padding:1rem 1.25rem;overflow:auto}
+label{display:block;font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
+.hint{font-weight:400;color:var(--muted)}
+.field{width:100%;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}
+textarea.field{min-height:8rem;resize:vertical}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem}
+.ing-row{display:grid;grid-template-columns:1fr 9rem 44px;gap:.5rem;margin-bottom:.4rem}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
+.status{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:var(--radius);opacity:0;pointer-events:none;transition:opacity .2s}
+.status.show{opacity:1}
+.back{display:none}
+@media (max-width:760px){
+  .layout{display:block;height:auto}
+  aside{border-right:0}
+  .layout.viewing aside{display:none}
+  .layout:not(.viewing) main{display:none}
+  .back{display:inline-block}
+  main{padding:1rem}
+  .row3{grid-template-columns:1fr}
+  .ing-row{grid-template-columns:1fr 6.5rem 44px}
+}
+@media print{
+  header,aside,.actions,.back{display:none!important}
+  .layout{display:block;height:auto}
+  main{overflow:visible;padding:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to recipe</a>
+<header>
+  <h1>🍳 Recipe Book</h1>
+  <button class="btn primary" id="addBtn" type="button">+ Add recipe</button>
+  <button class="btn" id="exportBtn" type="button">Back up</button>
+  <button class="btn" id="importBtn" type="button">Restore</button>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+</header>
+<div class="layout" id="layout">
+  <aside aria-label="Recipes">
+    <div class="search" role="search">
+      <label for="q" class="sr-only">Search recipes</label>
+      <input id="q" type="search" placeholder="Search name or ingredient…" autocomplete="off">
+    </div>
+    <p id="count" aria-live="polite"></p>
+    <ul id="list"></ul>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="form" method="dialog">
+    <div class="form-head"><h2 id="dlgTitle">Add recipe</h2></div>
+    <div class="form-body">
+      <label for="f-title">Name</label>
+      <input class="field" id="f-title" name="title" required>
+      <label for="f-desc">Short description <span class="hint">(optional)</span></label>
+      <input class="field" id="f-desc" name="description">
+      <div class="row3">
+        <div><label for="f-serv">Servings</label><input class="field" id="f-serv" name="servings" placeholder="4–6"></div>
+        <div><label for="f-prep">Prep time</label><input class="field" id="f-prep" name="preptime" placeholder="10 minutes"></div>
+        <div><label for="f-cook">Cook time</label><input class="field" id="f-cook" name="cooktime" placeholder="30 minutes"></div>
+      </div>
+      <fieldset>
+        <legend>Ingredients</legend>
+        <div id="ings"></div>
+        <button class="btn" type="button" id="addIng">+ Add ingredient</button>
+      </fieldset>
+      <label for="f-steps">Steps <span class="hint">(one step per line)</span></label>
+      <textarea class="field" id="f-steps" name="steps" rows="8"></textarea>
+      <label for="f-notes">Notes <span class="hint">(optional)</span></label>
+      <textarea class="field" id="f-notes" name="notes" rows="3"></textarea>
+    </div>
+    <div class="form-foot">
+      <button class="btn" type="button" id="cancelBtn">Cancel</button>
+      <button class="btn primary" type="submit">Save recipe</button>
+    </div>
+  </form>
+</dialog>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+
+<script>
+const SEED = [{"title": "Sweet and Sour Chicken", "ingredients": [{"item": "Chicken Breast, boneless, cut into pieces", "amount": "1 Kilo"}, {"item": "Egg", "amount": "1"}, {"item": "Vinegar (for marinade) and Soy sauce (for marinade)", "amount": "1 tbsp each"}, {"item": "Salt and Black Pepper", "amount": "To taste"}, {"item": "Cornstarch (for coating)", "amount": "to taste"}, {"item": "Water (for sauce)", "amount": "½ cup + 1 tbsp"}, {"item": "Tomato sauce", "amount": "2 tbsp"}, {"item": "Sugar", "amount": "1 tbsp"}, {"item": "Vinegar (for sauce) and Soy sauce (for sauce)", "amount": "1 tbsp each"}, {"item": "Cooking oil", "amount": "as needed"}, {"item": "Onion, sliced, red bell pepper, sliced, green bell pepper, sliced", "amount": "1 each"}, {"item": "Garlic, minced", "amount": "2 cloves"}, {"item": "Cornstarch (for thickening)", "amount": "1 tbsp"}, {"item": "Water (for thickening)", "amount": "¼ cup"}], "steps": ["In a bowl, combine the chicken with 1 egg, 1 tbsp vinegar, 1 tbsp soy sauce, salt, and black pepper. Mix well, then coat with cornstarch. Refrigerate for 30 minutes.", "Deep fry the chicken in hot oil until golden brown. Set aside.", "In a pot, combine ½ cup + 1 tbsp water, 2 tbsp tomato sauce, 1 tbsp sugar, 1 tbsp vinegar, and 1 tbsp soy sauce. Stir and bring to a simmer.", "In a separate pan, heat oil over medium heat. Add the sliced onion, red bell pepper, green bell pepper, and 2 cloves of minced garlic. Stir and fry until slightly softened.", "Pour the sauce into the pan with the vegetables and cook for 1 minute.", "In a small bowl, dissolve 1 tbsp cornstarch in ¼ cup water. Pour the mixture into the sauce and stir until thickened.", "Add the fried chicken, toss to coat evenly, and serve."], "notes": "Bell pepper are optional.", "servings": "2–3", "preptime": "35 minutes", "cooktime": "20 minutes"}, {"title": "Pork Sinigang", "ingredients": [{"item": "Water", "amount": "as needed"}, {"item": "Onion, quartered", "amount": "1"}, {"item": "Tomatoes, quartered", "amount": "2"}, {"item": "Pork", "amount": "1 Kilo"}, {"item": "Fish sauce (patis)", "amount": "2 tbsp"}, {"item": "Pork broth cube", "amount": "1"}, {"item": "Gabi", "amount": "1"}, {"item": "Labanos", "amount": "1"}, {"item": "Siling Haba", "amount": "3"}, {"item": "Sinigang Mix", "amount": "2 Large packs"}, {"item": "Kangkong", "amount": "1"}, {"item": "Salt", "amount": "To taste"}], "steps": ["In a pot, bring water to a boil. Add the quartered onion and tomatoes.", "Once boiling, add the pork and let it simmer until tender.", "Add 2 tbsp fish sauce and 1 pork broth cube. Stir to combine.", "Once the pork is tender, add the taro (gabi). Cook until soft.", "Once the taro is soft, add the radish, siling haba, and sinigang mix. Stir well.", "Taste the broth and adjust with salt or more fish sauce as needed.", "Once the flavor is good, add the kangkong and boil for 2–3 minutes.", "Serve hot with steamed rice."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "45–60 minutes"}, {"title": "Pork Steak (Bistek na Baboy)", "ingredients": [{"item": "Pork, sliced into steaks", "amount": "1 Kilo"}, {"item": "Calamansi", "amount": "½ cup"}, {"item": "Soy sauce", "amount": "As needed"}, {"item": "Garlic, minced (for marinade)", "amount": "As needed"}, {"item": "Black pepper", "amount": "To taste"}, {"item": "Onion, sliced into rings", "amount": "1 – 2"}, {"item": "Garlic, minced (for sautéing)", "amount": "As needed"}, {"item": "Oyster sauce", "amount": "1 Ladle"}, {"item": "Liquid seasoning", "amount": "1 Ladle"}, {"item": "Water", "amount": "2 Cups"}], "steps": ["Combine ½ cup calamansi juice, soy sauce, minced garlic, and black pepper in a bowl. Add the pork and marinate for at least an hour.", "Fry the onion rings in oil until golden. Set aside.", "In the same pan, lightly fry the pork until slightly browned. Set aside.", "In the same pan, sauté garlic and onion until fragrant.", "Add the marinade and pork back into the pan.", "Add oyster sauce and liquid seasoning. Stir to combine.", "Add water and simmer until the pork is tender and the sauce has reduced.", "Taste the sauce and adjust seasoning as needed.", "Transfer to a serving plate and top with the fried onion rings. Serve with steamed rice."], "notes": "Onion rings are optional.", "servings": "3–4", "preptime": "30 minutes", "cooktime": "30 minutes"}, {"title": "Bicol Express", "ingredients": [{"item": "Pork", "amount": "1 Kilo"}, {"item": "Coconut milk", "amount": "2 Cups"}, {"item": "Coconut cream", "amount": "2 Cups"}, {"item": "Bagoong", "amount": "¼ cup"}, {"item": "Garlic, crushed", "amount": "5 cloves"}, {"item": "Thai chili pepper, chopped", "amount": "3 - 5 pieces"}, {"item": "Ginger, minced", "amount": "2 thumbs"}, {"item": "Onion, chopped", "amount": "1"}, {"item": "Serrano pepper, sliced", "amount": "2 - 3 pieces"}, {"item": "Water", "amount": "1 cup"}, {"item": "Maggi Magic Sarap", "amount": "1 sachet (8g)"}], "steps": ["In a pan, combine 1 kg pork belly, coconut milk, bagoong, garlic, Thai chili pepper, ginger, onion, and Serrano pepper. Mix well.", "Cover the pan and turn the heat to medium. Let the mixture come to a boil.", "Stir, then reduce the heat to low. Cover and simmer for 50 minutes, adding water as needed to prevent drying out.", "Add the coconut cream and more bagooong to taste. Season with Maggi Magic Sarap.", "Continue cooking on low heat uncovered until the sauce thickens.", "Transfer to a serving plate and serve with steamed rice."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "60 minutes"}, {"title": "Pork and Chicken Adobo", "ingredients": [{"item": "Pork or Chicken, cut into pieces", "amount": "1 Kilo"}, {"item": "Onion, sliced", "amount": "1"}, {"item": "Garlic, crushed", "amount": "As needed"}, {"item": "Soy sauce", "amount": "1 ladle"}, {"item": "Vinegar", "amount": "1 ladle"}, {"item": "Oyster sauce", "amount": "½ ladle"}, {"item": "Liquid seasoning", "amount": "½ ladle"}, {"item": "Sugar", "amount": "1 to taste"}, {"item": "Cooking oil", "amount": "As needed"}], "steps": ["Heat oil in a pan over medium heat. Sauté the onion and garlic until fragrant.", "Add the pork and cook until lightly browned.", "Add 1 ladle soy sauce, 1 ladle vinegar, ½ ladle oyster sauce, and ½ ladle liquid seasoning. Stir to combine.", "Cover and simmer until the pork is tender.", "As the sauce reduces, add sugar to taste and stir.", "Continue cooking until the sauce reaches your desired consistency. Serve with steamed rice."], "notes": "", "servings": "3–4", "preptime": "5 minutes", "cooktime": "30–40 minutes"}, {"title": "Fried Chicken", "ingredients": [{"item": "Chicken, cut into pieces", "amount": "1 Kilo"}, {"item": "Garlic, minced or crushed", "amount": "1 head"}, {"item": "Soy sauce", "amount": "½ cup"}, {"item": "Calamansi juice", "amount": "¼ cup"}, {"item": "Ground black pepper", "amount": "½ tsp"}, {"item": "Salt", "amount": "1 teaspoon"}, {"item": "Egg", "amount": "1 - 2"}, {"item": "Breading and Cooking oil", "amount": "As needed"}], "steps": ["In a bowl, combine soy sauce, calamansi juice, garlic, ½ teaspoon of the salt and ¼ teaspoon of the pepper. Whisk until well combined.", "Add the chicken and coat evenly with the marinade. Cover and refrigerate overnight.", "Before frying, dip each piece in beaten egg then coat with breading.", "Deep fry in hot oil until golden brown and cooked through. Serve hot."], "notes": "", "servings": "3–4", "preptime": "Overnight", "cooktime": "15–20 minutes"}, {"title": "Fried Pork", "ingredients": [{"item": "Pork, cut into pieces", "amount": "1 Kilo"}, {"item": "Garlic, minced or crushed", "amount": "5-6 cloves"}, {"item": "Vinegar", "amount": "1 tsp"}, {"item": "Soy sauce", "amount": "5 tbsp"}, {"item": "Fish sauce (patis)", "amount": "1 tbsp"}, {"item": "Calamansi juice", "amount": "½ cup"}, {"item": "Ground black pepper", "amount": "1 tbsp each"}, {"item": "Sugar", "amount": "As needed"}, {"item": "Chili flakes or siling labuyo", "amount": "½ tsp"}, {"item": "Egg", "amount": "1 - 2"}, {"item": "Breading and Cooking oil", "amount": "As needed"}], "steps": ["Combine garlic, 5 tbsp soy sauce, ½ cup calamansi juice, 1 tbsp fish sauce, 1 tsp sugar, ½ tsp black pepper, ½ tsp chili flakes, and 1 tsp vinegar in a bowl. Mix well.", "Add the pork and coat evenly with the marinade. Cover and refrigerate overnight.", "Before frying, dip each piece in beaten egg then coat with breading.", "Deep fry in hot oil until golden brown and cooked through. Serve hot."], "notes": "", "servings": "3–4", "preptime": "Overnight", "cooktime": "15–20 minutes"}, {"title": "Fried Boneless Bangus", "ingredients": [{"item": "Boneless bangus (milkfish)", "amount": "1 Kilo"}, {"item": "Garlic, minced or crushed", "amount": "To taste"}, {"item": "Vinegar", "amount": "To taste"}, {"item": "Ground black pepper", "amount": "To taste"}, {"item": "Cooking oil", "amount": "As needed"}], "steps": ["Combine vinegar, garlic, and black pepper in a bowl. Add the bangus and coat evenly with the marinade. Cover and refrigerate overnight.", "Heat oil in a pan over medium-high heat.", "Fry the bangus until golden brown and crispy on both sides. Serve hot."], "notes": "", "servings": "2–3", "preptime": "Overnight", "cooktime": "10–15 minutes"}, {"title": "Orange Chicken", "ingredients": [{"item": "Boneless chicken breast, cubed", "amount": "1 Kilo"}, {"item": "All-purpose flour", "amount": "2 cups"}, {"item": "Egg, beaten", "amount": "1"}, {"item": "Salt and black pepper", "amount": "¼ tsp each"}, {"item": "Cooking oil", "amount": "As needed"}, {"item": "Water (for sauce)", "amount": "1½ cups"}, {"item": "Orange juice", "amount": "4 tbsp"}, {"item": "Cornstarch", "amount": "2 tbsp"}, {"item": "Water (for cornstarch)", "amount": "2 tbsp"}, {"item": "Vinegar", "amount": "¼ cup"}, {"item": "Soy sauce", "amount": "2 tbsp"}, {"item": "Garlic, minced", "amount": "1 tsp"}, {"item": "Brown sugar", "amount": "1 cup"}, {"item": "Green onions, finely chopped", "amount": "½ cup"}], "steps": ["In a container, combine 2 cups flour, ¼ tsp salt, and ¼ tsp black pepper. Mix well.", "Dip each piece of chicken in the beaten egg, then place inside the container. Close and shake until evenly coated.", "Deep fry the chicken for about 7 minutes or until golden brown. Set aside.", "In a pan, combine 1½ cups water, 2 tbsp soy sauce, ¼ cup vinegar, and 4 tbsp orange juice. Bring to a boil.", "Add 1 tsp minced garlic and simmer for 5 minutes.", "Add 1 cup brown sugar and simmer for 3–5 minutes.", "In a small bowl, dissolve 2 tbsp cornstarch in 2 tbsp water. Add to the pan along with the green onions. Mix well.", "Add the fried chicken and cook until the sauce nearly evaporates.", "Serve hot."], "notes": "", "servings": "4–6", "preptime": "15 minutes", "cooktime": "30 minutes"}, {"title": "Soy Garlic Fried Chicken", "ingredients": [{"item": "Boneless chicken thigh fillets, cut into bite-size pieces", "amount": "1 Kilo"}, {"item": "Rice wine (for marinade)", "amount": "2 tbsp"}, {"item": "Onion powder", "amount": "1 tsp"}, {"item": "Garlic powder", "amount": "1 tsp"}, {"item": "Salt", "amount": "1 tsp"}, {"item": "Ginger powder", "amount": "¼ tsp"}, {"item": "Ground black pepper", "amount": "to taste"}, {"item": "Cornstarch (for coating)", "amount": "1½ cups"}, {"item": "Cooking oil", "amount": "As needed"}, {"item": "Soy sauce (for sauce)", "amount": "¼ cup"}, {"item": "Brown sugar", "amount": "2 tbsp"}, {"item": "Honey", "amount": "2 tbsp"}, {"item": "Water (for sauce)", "amount": "2 tbsp"}, {"item": "Rice wine (for sauce)", "amount": "2 tbsp"}, {"item": "Ginger, minced", "amount": "½ tbsp"}, {"item": "Garlic, minced", "amount": "½ tbsp"}, {"item": "Cornstarch (for slurry)", "amount": "2 tsp"}, {"item": "Water (for slurry)", "amount": "2 tsp"}, {"item": "Toasted sesame seeds", "amount": "As needed"}, {"item": "Green onions, thinly sliced (for garnish)", "amount": "As needed"}], "steps": ["In a large bowl, combine the chicken with 2 tbsp rice wine, 1 tsp onion powder, 1 tsp garlic powder, 1 tsp salt, ¼ tsp ginger powder, and black pepper. Mix well and set aside.", "Dredge the seasoned chicken pieces in 1½ cups cornstarch until evenly coated.", "Heat oil in a deep pan to 175°C. Fry the chicken in batches for 4–5 minutes until cooked through. Remove and place on paper towels to drain. Skim any floating debris from the oil.", "Once the oil returns to 175°C, fry the chicken a second time for 2–3 minutes until golden and crispy. Set aside.", "In a separate pan over medium-low heat, combine ¼ cup soy sauce, 2 tbsp brown sugar, 2 tbsp honey, 2 tbsp water, 2 tbsp rice wine, ½ tbsp minced ginger, ½ tbsp minced garlic, black pepper, dried chilies, and green onion whites. Bring to a boil while stirring often.", "Once bubbling, remove the chilies and green onions. Mix 2 tsp cornstarch with 2 tsp water and pour into the sauce. Stir until the sauce thickens into a glaze, about 1–2 minutes. Remove from heat and cool for 5 minutes.", "Using a brush, baste the double-fried chicken with the sauce until evenly coated.", "Garnish with toasted sesame seeds and sliced green onions. Serve immediately."], "notes": "", "servings": "3–4", "preptime": "15 minutes", "cooktime": "30 minutes"}, {"title": "Sinigang na Bangus", "ingredients": [{"item": "Bangus (milkfish), cleaned and sliced", "amount": "1 kg"}, {"item": "Water", "amount": "2 quarts (8 cups)"}, {"item": "Tomato, wedged", "amount": "1"}, {"item": "Yellow onion, wedged", "amount": "1"}, {"item": "Knorr Sinigang sa Sampaloc Mix", "amount": "As needed"}, {"item": "Long green pepper (siling pansigang)", "amount": "2-3"}, {"item": "Sitaw (snake beans), cut into 2-inch pieces", "amount": "12 pieces"}, {"item": "Okra", "amount": "6 pieces"}, {"item": "Fish sauce (patis)", "amount": "2½ tbsp"}, {"item": "Ground black pepper", "amount": "¼ tsp"}, {"item": "Kangkong (water spinach)", "amount": "1 bunch"}], "steps": ["Pour 8 cups of water into a pot and bring to a boil.", "Add the tomato and onion. Let boil.", "Add the bangus. Cover and cook over medium heat for 8–12 minutes.", "Add the Knorr Sinigang mix and stir. Cook for 2 minutes.", "Add the long green pepper, sitaw, and okra. Stir, cover, and cook for 5–7 minutes.", "Add 2½ tbsp fish sauce and ¼ tsp black pepper. Stir.", "Add the kangkong leaves, cover the pot, and turn off the heat. Let it sit for 5 minutes.", "Transfer to a serving bowl and serve hot."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "30 minutes"}, {"title": "Tinolang Manok", "ingredients": [{"item": "Chicken, cut into serving pieces", "amount": "1 kg"}, {"item": "Cooking Oil", "amount": "2 quarts (8 cups)"}, {"item": "Garlic, crushed and chopped", "amount": "4 cloves"}, {"item": "Onion, sliced", "amount": "1"}, {"item": "Ginger, julienned", "amount": "3 thumbs"}, {"item": "Ground black pepper", "amount": "⅛ tsp"}, {"item": "Water", "amount": "6 cups"}, {"item": "Knorr chicken cube", "amount": "1"}, {"item": "Sayote, wedged", "amount": "1"}, {"item": "Malunggay leaves", "amount": "1 cup"}, {"item": "Hot pepper leaves", "amount": "1 cup"}, {"item": "Fish sauce (patis)", "amount": "2 tbsp"}], "steps": ["Heat 3 tbsp oil in a pot over medium heat.", "Sauté the garlic, onion, and ginger. Add ⅛ tsp black pepper.", "Once the onion softens, add the chicken and cook for 5 minutes or until lightly browned.", "Pour in 6 cups of water and bring to a boil. Cover and reduce heat to low. Boil for 40 minutes.", "Skim and discard any scum and oil that rise to the surface.", "Add the Knorr chicken cube and sayote. Stir, cover, and cook for 5 minutes.", "Add the malunggay leaves, hot pepper leaves, and 2 tbsp fish sauce. Cook for 2 more minutes.", "Transfer to a serving bowl and serve hot."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "30 minutes"}, {"title": "Ginisang Monggo", "ingredients": [{"item": "Mung beans", "amount": "1½ cups"}, {"item": "Water", "amount": "3 cups"}, {"item": "Garlic, minced", "amount": "1"}, {"item": "Onion, chopped", "amount": "1"}, {"item": "Tomato, chopped", "amount": "1"}, {"item": "Pork, thinly sliced", "amount": "250g"}, {"item": "Knorr beef cube", "amount": "1"}, {"item": "Fish sauce (patis)", "amount": "2 tbsp"}, {"item": "Ground black pepper", "amount": "¼ tsp"}], "steps": ["In a pot, bring 3 cups of water to a boil. Add the mung beans and simmer for 35–50 minutes until soft. Set aside.", "In a separate pan, sauté the garlic, onion, and tomato until softened.", "Add the pork and cook for 5 minutes.", "Add the beef cube and 2 tbsp fish sauce. Simmer for 10 minutes or until the pork is tender, adding water as needed.", "Pour in the cooked mung beans and stir. Simmer for 10 minutes.", "Sprinkle ¼ tsp black pepper and serve hot."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "60 minutes"}, {"title": "Nilagang Baboy", "ingredients": [{"item": "Pork", "amount": "1 kg"}, {"item": "Cooking oil", "amount": "As needed"}, {"item": "Whole peppercorn", "amount": "1 tsp"}, {"item": "Onion, chopped", "amount": "1"}, {"item": "Beef or pork broth", "amount": "6-8 cups"}, {"item": "Potatoes, peeled and cubed", "amount": "1-2 medium"}, {"item": "Knorr beef cube", "amount": "4-5"}, {"item": "Cabbage, quartered", "amount": "1"}, {"item": "Salt", "amount": "To taste"}], "steps": ["Heat 3 tbsp cooking oil in a deep pot over medium heat.", "Sauté the onion until softened.", "Add the whole peppercorn and cook for 20 seconds.", "Add the pork and cook until lightly browned, about 3–5 minutes.", "Pour in 6–8 cups of broth and bring to a boil. Simmer for 45–60 minutes or until the pork is tender.", "Add the potatoes. Stir and cook for 12 minutes.", "Add the cabbage and season with salt to taste. Stir, cover, and cook for 3 more minutes.", "Transfer to a serving bowl and serve hot with a spicy fish sauce dipping sauce on the side."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "60 minutes"}, {"title": "Pork Giniling with Oyster Sauce", "ingredients": [{"item": "Ground pork", "amount": "1 kg"}, {"item": "Cooking oil", "amount": "As needed"}, {"item": "Potatoes, diced", "amount": "As needed"}, {"item": "Carrots, diced", "amount": "As needed"}, {"item": "Onion, diced", "amount": "2"}, {"item": "Tomatoes, diced", "amount": "2"}, {"item": "Garlic, minced", "amount": "6 cloves"}, {"item": "Soy sauce", "amount": "5 tbsp"}, {"item": "Water", "amount": "2 cups"}, {"item": "Oyster sauce", "amount": "6 tbsp"}, {"item": "Ground black pepper", "amount": "To taste"}], "steps": ["Heat ½ cup oil in a pan over medium heat. Pan-fry the diced potatoes and carrots until lightly browned on the outside. Remove and set aside.", "Using the remaining oil, sauté the onion, garlic, and tomato until the onion softens.", "Add the ground pork and cook while stirring for 2 minutes.", "Pour in 5 tbsp soy sauce and 2 cups water. Reduce heat to low and cook uncovered until the liquid reduces by half.", "Add 6 tbsp oyster sauce and cook for 5 minutes.", "Add the fried potatoes and carrots back into the pan and cook for 2–3 more minutes.", "Season with ground black pepper to taste.", "Transfer to a serving bowl and serve hot."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "30 minutes"}, {"title": "Pork Salpicao", "ingredients": [{"item": "Pork", "amount": "1 kg"}, {"item": "Garlic, crushed", "amount": "10–14 cloves"}, {"item": "Cooking Oil", "amount": "4 tbsp"}, {"item": "Salt", "amount": "1 tsp"}, {"item": "Ground Pepper", "amount": "½ tsp"}, {"item": "Worcestershire sauce", "amount": "10 tbsp"}, {"item": "Oyster sauce", "amount": "4 tbsp"}, {"item": "Unsalted butter", "amount": "4 tbsp"}], "steps": ["Combine 4 tbsp olive oil, 1 tsp salt, and ½ tsp black pepper. Add the crushed garlic and mix well.", "Pour the olive oil mixture over the pork, straining out the garlic and setting it aside. Coat the pork evenly and marinate for 20–30 minutes.", "Heat a pan over medium heat. Add the strained garlic with the remaining oil and cook until browned. Transfer the browned garlic to a bowl and set aside.", "In the same pan, increase heat to high. Add the marinated pork including the oil. Stir-fry until the pork is browned.", "Add half of the browned garlic and stir. Pour in 10 tbsp Worcestershire sauce and 4 tbsp oyster sauce. Continue cooking on high heat until the sauce completely evaporates.", "Add 4 tbsp butter and cook until melted, stirring to coat the pork.", "Transfer to a serving plate and top with the remaining browned garlic. Serve hot."], "notes": "", "servings": "4–6", "preptime": "30 minutes", "cooktime": "20 minutes"}, {"title": "Adobong Sitaw", "ingredients": [{"item": "Sitaw (string beans), cut into 2-inch pieces", "amount": "As needed"}, {"item": "Pork", "amount": "500g"}, {"item": "Garlic, crushed", "amount": "8 cloves"}, {"item": "Onion", "amount": "1"}, {"item": "Soy sauce", "amount": "½ cup"}, {"item": "Vinegar", "amount": "⅓ cup"}, {"item": "Water", "amount": "1 cup"}, {"item": "Sugar", "amount": "As needed"}], "steps": ["Heat a wok over medium-high heat. Sear the pork belly until enough fat is rendered.", "Add the garlic and sauté until it starts to brown.", "Add the onion and continue sautéing until softened.", "Pour in ½ cup soy sauce, ⅓ cup vinegar, and 1 cup water. Bring to a boil.", "Cover the wok and reduce heat to a simmer. Cook until the pork is completely tender, adding more water as needed.", "Add the sitaw and toss to combine. Cook for 3–5 minutes.", "Season with 1 tsp sugar, salt, and black pepper to taste.", "Continue cooking until the string beans reach your desired softness.", "Transfer to a serving bowl and serve with rice."], "notes": "", "servings": "4–6", "preptime": "30 minutes", "cooktime": "20 minutes"}, {"title": "Chicken Afritada", "ingredients": [{"item": "Chicken, cut into serving pieces", "amount": "1 Kg"}, {"item": "Cooking oil", "amount": "As needed"}, {"item": "Garlic, minced", "amount": "2 tsp"}, {"item": "Red onion, chopped", "amount": "1"}, {"item": "Tomato sauce", "amount": "1 cup"}, {"item": "Chicken broth", "amount": "4 cups"}, {"item": "Bay leaves", "amount": "3"}, {"item": "Carrots, sliced", "amount": "As needed"}, {"item": "Potatoes, cubed", "amount": "As needed"}, {"item": "Green peas", "amount": "½ cup"}, {"item": "Sugar", "amount": "½ tsp"}, {"item": "Salt", "amount": "To taste"}, {"item": "Black Pepper", "amount": "To taste"}], "steps": ["Heat 3 tbsp oil in a pot over medium heat. Sauté the onion and garlic until the onion softens.", "Add the chicken and cook for 30 seconds per side.", "Pour in 1 cup tomato sauce and 4 cups chicken broth. Cover and bring to a boil.", "Add the bay leaves. Cover and continue cooking over medium heat for 30 minutes.", "Add the carrots. Cook for 3 minutes.", "Add the potatoes. Cover and cook for 8 minutes.", "Add the green peas and ½ tsp sugar. Cook for 2 minutes.", "Season with salt and black pepper to taste.", "Remove bay leaves and serve hot with steamed rice."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "50 minutes"}, {"title": "Pork Kaldereta", "ingredients": [{"item": "Pork shoulder, cubed", "amount": "1 Kg"}, {"item": "Cooking oil", "amount": "As needed"}, {"item": "Garlic, minced", "amount": "3 cloves"}, {"item": "Yellow onion, chopped", "amount": "1"}, {"item": "Tomato sauce", "amount": "1 cup"}, {"item": "Water", "amount": "1 cup"}, {"item": "Knorr pork cube", "amount": "1"}, {"item": "Carrots, sliced", "amount": "1"}, {"item": "Potatoes, cubed", "amount": "1"}, {"item": "Red and Green bell peppers", "amount": "1 each"}, {"item": "Liver spread", "amount": "¼ cup"}, {"item": "Shredded cheddar cheese", "amount": "¼ cup"}, {"item": "Salt and black pepper", "amount": "To taste"}], "steps": ["Heat 3 tbsp cooking oil in a pot over medium heat.", "Sauté the garlic and onion until the onion becomes transparent.", "Add the pork and sauté until lightly browned.", "Pour in 1 cup tomato sauce and 1½ cups water. Bring to a boil.", "Add the Knorr pork cube and stir. Cover and cook over low to medium heat until the pork is tender.", "Add the carrots. Cover and cook for 3–4 minutes.", "Add the potatoes and bell peppers. Stir.", "Add the liver spread. Cover and cook for 5–7 minutes.", "Season with salt and black pepper to taste.", "Transfer to a serving plate and top with shredded cheddar cheese. Serve hot."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "60 minutes"}, {"title": "Pork Hamonado", "ingredients": [{"item": "Pork belly, sliced into serving pieces", "amount": "1 Kg"}, {"item": "Cooking oil", "amount": "3 tbsp"}, {"item": "Soy sauce", "amount": "6 tbsp"}, {"item": "Pineapple juice", "amount": "2 cups"}, {"item": "Pineapple chunks", "amount": "560 grams"}, {"item": "Garlic, crushed", "amount": "6 cloves"}, {"item": "Whole peppercorn", "amount": "2 tsp"}, {"item": "Brown sugar", "amount": "3 tbsp"}, {"item": "Salt", "amount": "To taste"}], "steps": ["Heat 3 tbsp oil in a pot over medium heat. Fry each side of the pork belly for 2 minutes.", "Pour in 6 tbsp soy sauce, 2 cups pineapple juice, and half of the pineapple chunks.", "Add 6 cloves garlic and 2 tsp whole peppercorn. Cover and bring to a boil.", "Reduce heat to a simmer and continue cooking until the pork is tender, about 60 minutes. Add water as needed.", "Add the remaining pineapple chunks and 3 tbsp brown sugar. Season with salt to taste. Cook for 2 more minutes.", "Serve warm with steamed rice."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "70 minutes"}, {"title": "Pork Menudo", "ingredients": [{"item": "Pork shoulder, cubed", "amount": "1 Kg"}, {"item": "Pig liver, cubed", "amount": "125g"}, {"item": "Soy sauce", "amount": "½ cup"}, {"item": "Calamansi juice", "amount": "To taste"}, {"item": "Cooking oil", "amount": "2 tbsp"}, {"item": "Garlic, minced", "amount": "3 cloves"}, {"item": "Onion, chopped", "amount": "1"}, {"item": "Tomato sauce", "amount": "¾ cup"}, {"item": "Water", "amount": "1 cup"}, {"item": "Bay leaves", "amount": "2–3"}, {"item": "Potatoes, diced and Carrots, cubed", "amount": "1 each"}, {"item": "Sugar", "amount": "1 tsp"}, {"item": "Salt and black pepper", "amount": "To taste"}], "steps": ["Combine the pork, ½ cup soy sauce, and calamansi juice to taste in a bowl. Mix well and marinate for 30 minutes.", "Heat 2 tbsp cooking oil in a heavy pot over medium heat.", "Sauté the garlic and onion until softened.", "Add the marinated pork and cook for 5–7 minutes.", "Pour in ¾ cup tomato sauce and 1 cup water. Add the bay leaves. Bring to a boil then simmer for 30 minutes to 1 hour until the pork is tender, adding water as needed.", "Add the liver. Cook for 5 minutes.", "Add the potatoes, carrots, and 1 tsp sugar. Season with salt and black pepper. Stir and cook for 8–12 minutes.", "Remove bay leaves and serve hot with steamed rice."], "notes": "", "servings": "4–6", "preptime": "40 minutes", "cooktime": "60 minutes"}, {"title": "Chicken Sisig", "ingredients": [{"item": "Boneless chicken, skin-on", "amount": "1 Kg"}, {"item": "Salt (for marinade)", "amount": "1 tbsp"}, {"item": "Ground black pepper (for marinade)", "amount": "1 tsp"}, {"item": "Liquid seasoning (for marinade)", "amount": "1–2 tbsp"}, {"item": "Onion, diced", "amount": "3"}, {"item": "Siling haba, finely chopped", "amount": "To taste"}, {"item": "Siling labuyo, finely chopped", "amount": "To taste"}, {"item": "Butter", "amount": "2 tbsp"}, {"item": "Mayonnaise", "amount": "1 sachet"}, {"item": "Calamansi juice", "amount": "2 tbsp"}, {"item": "Ground black pepper (for sauce)", "amount": "1 tsp"}, {"item": "Salt (for sauce)", "amount": "½ tbsp"}, {"item": "Liquid seasoning (for sauce)", "amount": "1–2 tbsp"}, {"item": "Liver spread", "amount": "1 can"}, {"item": "Sugar", "amount": "1½ tbsp"}], "steps": ["Marinate the chicken with 1 tbsp salt, 1 tsp black pepper, and 1–2 tbsp liquid seasoning. Mix well.", "Pan-fry the marinated chicken skin side down for 3–5 minutes per side or until desired color. Set aside and let cool.", "Once cooled, chop the chicken into small pieces.", "In a bowl, combine the mayonnaise, 2 tbsp calamansi juice, 1 tsp black pepper, ½ tbsp salt, 1–2 tbsp liquid seasoning, liver spread, and 1½ tbsp sugar. Mix well.", "In a pan, melt 2 tbsp butter over medium heat. Add the chopped chicken and cook for 1 minute.", "Add the diced onions, siling haba, and siling labuyo. Stir and cook for 1 minute.", "Pour in the sauce and mix well until everything is evenly coated.", "Serve hot on a sizzling plate or pan."], "notes": "", "servings": "4–6", "preptime": "15 minutes", "cooktime": "30 minutes"}, {"title": "Chicken Curry", "ingredients": [{"item": "Chicken, cut into serving pieces", "amount": "1 Kg"}, {"item": "Cooking oil", "amount": "4 tbsp"}, {"item": "Red onion, chopped", "amount": "2"}, {"item": "Garlic, chopped", "amount": "3 cloves"}, {"item": "Curry powder", "amount": "1½ tbsp"}, {"item": "Celery, chopped", "amount": "¾ cup"}, {"item": "Knorr Ginataang Gulay Mix", "amount": "1 pack (45g)"}, {"item": "Water", "amount": "2 cups"}, {"item": "Potatoes, cubed", "amount": "2"}, {"item": "Red bell pepper, sliced into squares", "amount": "2"}, {"item": "Long green chili pepper", "amount": "3 pieces"}, {"item": "Fish sauce (patis)", "amount": "1½ tsp"}, {"item": "Ground black pepper", "amount": "¼ tsp"}], "steps": ["Heat 4 tbsp oil in a pot over medium heat. Sauté the garlic and onion until softened.", "Add 1½ tbsp curry powder and stir for 30 seconds until fragrant.", "Add the chicken and cook until lightly browned on all sides.", "Add the celery and stir for 1 minute.", "Dissolve the Knorr Ginataang Gulay Mix in 2 cups water and pour into the pot. Bring to a boil.", "Cover and simmer over medium heat for 20 minutes or until the chicken is tender.", "Add the potatoes and cook for 8 minutes.", "Add the red bell pepper and long green chili pepper. Cook for 3–5 minutes.", "Season with 1½ tsp fish sauce and ¼ tsp black pepper. Stir and taste, adjusting as needed.", "Serve hot with steamed rice."], "notes": "", "servings": "4–6", "preptime": "15 minutes", "cooktime": "45 minutes"}, {"title": "Chicken Pastil", "ingredients": [{"item": "Chicken breast fillet", "amount": "1 Kg"}, {"item": "Bay leaves", "amount": "4 pieces"}, {"item": "Black peppercorns", "amount": "2 tsp"}, {"item": "Water", "amount": "enough to cover chicken"}, {"item": "Cooking oil", "amount": "½ cup"}, {"item": "Garlic, chopped", "amount": "16 cloves"}, {"item": "Onion, chopped", "amount": "4 medium"}, {"item": "Vinegar", "amount": "4 tbsp"}, {"item": "Knorr Liquid Seasoning", "amount": "4 tbsp"}, {"item": "Turmeric powder", "amount": "½ tsp"}, {"item": "Salt & Ground black pepper", "amount": "To taste"}], "steps": ["Place the chicken in a pot with the bay leaves and black peppercorns. Pour in enough water to cover. Bring to a boil then reduce heat and simmer until cooked through.", "Remove the chicken and reserve 1 cup of the cooking liquid. Let the chicken cool slightly then shred into thin pieces. Set aside.", "Heat ½ cup oil in a pan over medium heat. Sauté the garlic and onion until softened.", "Add the shredded chicken and toss well.", "Stir in 4 tbsp vinegar, 4 tbsp Knorr Liquid Seasoning, and ½ tsp turmeric powder. Add a few tablespoons of the reserved cooking liquid to moisten the mixture.", "Season with salt and black pepper to taste.", "Continue cooking until the chicken reaches your preferred texture — cook longer for a drier finish or leave slightly moist for a softer texture.", "Serve hot over steamed rice."], "notes": "", "servings": "4–6", "preptime": "15 minutes", "cooktime": "45 minutes"}, {"title": "Spicy Adobo sa Gata", "ingredients": [{"item": "Pork, cut into pieces", "amount": "1 kg"}, {"item": "Cooking oil", "amount": "as needed"}, {"item": "Garlic, crushed", "amount": "2 bulbs"}, {"item": "Salt", "amount": "to taste"}, {"item": "Ground black pepper", "amount": "to taste"}, {"item": "Vinegar", "amount": "½ cup"}, {"item": "Water", "amount": "just enough to cover"}, {"item": "Bay leaves", "amount": "to taste"}, {"item": "Coconut cream (gata)", "amount": "200 ml"}, {"item": "Soy sauce", "amount": "½ cup"}, {"item": "Liquid seasoning", "amount": "3–5 tbsp"}, {"item": "Siling haba, chopped", "amount": "to taste"}, {"item": "Siling labuyo, chopped", "amount": "to taste"}, {"item": "Potatoes, pre-fried", "amount": "1–2 pieces"}], "steps": ["Heat oil in a pot over medium heat. Sauté garlic until fragrant.", "Add the pork and sear until browned. Season with salt and black pepper.", "Add ½ cup vinegar, just enough water to cover, and bay leaves. Cover and simmer for a few minutes.", "Add 200 ml coconut cream. Cover and continue simmering until the pork is fully tender.", "Add ½ cup soy sauce and 3–5 tbsp liquid seasoning. Stir to combine.", "Add the siling haba, siling labuyo, and pre-fried potatoes. Cook for 2–3 more minutes.", "Remove bay leaves and serve hot with steamed rice."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "50 minutes", "description": "A rich and spicy twist on classic adobo with creamy coconut cream and fried potatoes."}, {"title": "Spicy Honey Garlic Chicken", "ingredients": [{"item": "Chicken breast", "amount": "1 kg"}, {"item": "Soy sauce", "amount": "⅓ cup"}, {"item": "Oyster sauce", "amount": "2–3 tbsp"}, {"item": "Chili sauce", "amount": "1 tsp"}, {"item": "Garlic, minced", "amount": "to taste"}, {"item": "Honey", "amount": "⅓ cup"}, {"item": "Red or green chili, chopped", "amount": "to taste"}, {"item": "Water", "amount": "as needed (optional)"}, {"item": "Sesame seeds", "amount": "for garnish (optional)"}, {"item": "Spring onion, chopped", "amount": "for garnish (optional)"}], "steps": ["Combine ⅓ cup soy sauce, 2–3 tbsp oyster sauce, 1 tsp chili sauce, minced garlic, and ⅓ cup honey in a bowl. Mix well.", "Add the chicken breast and coat evenly with the marinade. Let it sit for a few minutes.", "Heat a pan over medium heat. Add the chicken together with the marinade and cook through.", "Add chopped chilies and stir. If you prefer a saucier dish, add a little water.", "Cook until the sauce thickens and coats the chicken.", "Garnish with sesame seeds and spring onion if desired. Serve hot with steamed rice."], "notes": "", "servings": "3–4", "preptime": "10 minutes", "cooktime": "20 minutes", "description": "Juicy chicken breast marinated and cooked in a sweet, savory, and spicy honey garlic sauce."}, {"title": "Chicken Sopas", "ingredients": [{"item": "Cooking oil", "amount": "1 tbsp"}, {"item": "White onion, chopped", "amount": "1 tbsp"}, {"item": "Garlic, chopped", "amount": "2 cloves"}, {"item": "Celery stalk, sliced crosswise", "amount": "1"}, {"item": "Chicken breast fillet, cubed", "amount": "200g"}, {"item": "Knorr chicken broth cube", "amount": "2"}, {"item": "Water", "amount": "3 cups"}, {"item": "Elbow macaroni", "amount": "100g"}, {"item": "Potatoes, diced", "amount": "1 cup"}, {"item": "Carrots, diced", "amount": "1 cup"}, {"item": "Evaporated milk", "amount": "1 cup"}, {"item": "Whole corn kernels", "amount": "½ cup"}, {"item": "Baguio pechay, shredded", "amount": "2 cups"}, {"item": "Ground white pepper", "amount": "to taste"}], "steps": ["Heat 1 tbsp oil in a large saucepan over medium heat. Sauté the onion and garlic until soft. Add the celery and sauté for another minute.", "Add the chicken and cook until the cubes turn white. Add the 2 Knorr chicken broth cubes and stir until dissolved.", "Pour in 3 cups water and bring to a boil. Add the macaroni and cook halfway through.", "Add the potatoes and carrots. Continue cooking until the macaroni and vegetables are tender.", "Add 1 cup evaporated milk and let simmer. Add the corn and pechay. Simmer for 2 minutes.", "Season with ground white pepper to taste and serve hot."], "notes": "", "servings": "4–6", "preptime": "10 minutes", "cooktime": "30 minutes", "description": "A creamy and comforting Filipino macaroni soup with chicken, vegetables, and evaporated milk."}];
+const KEY = 'recipeBook.v1';
+const $ = s => document.querySelector(s);
+// tiny element builder; uses textContent so imported data can't inject HTML
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k);
+  return el;
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+let recipes = load();
+let currentId = null, editingId = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { console.error(e); }
+  return SEED.map(r => ({ id: uid(), ...r }));
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(recipes)); }
+  catch (e) { alert('Could not save — storage may be full or blocked. Use "Back up" to keep a copy.'); }
+}
+function toast(msg) {
+  const s = $('#status'); s.textContent = msg; s.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => s.classList.remove('show'), 2500);
+}
+
+function matches(r, q) {
+  if (!q) return true;
+  const hay = [r.title, r.description, ...r.ingredients.map(i => i.item)].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+function renderList() {
+  const q = $('#q').value.trim();
+  const shown = recipes.filter(r => matches(r, q)).sort((a, b) => a.title.localeCompare(b.title));
+  $('#count').textContent = `${shown.length} of ${recipes.length} recipes`;
+  $('#list').replaceChildren(...shown.map(r => h('li', {},
+    h('button', { type: 'button', 'aria-current': r.id === currentId ? 'true' : 'false', onclick: () => show(r.id, true) }, r.title))));
+}
+function show(id, focus) {
+  currentId = id;
+  const r = recipes.find(x => x.id === id);
+  const main = $('#main');
+  $('#layout').classList.toggle('viewing', !!r);
+  if (!r) {
+    main.replaceChildren(h('p', { class: 'empty' }, recipes.length ? 'Pick a recipe from the list.' : 'No recipes yet. Click “Add recipe”.'));
+  } else {
+    const meta = [['Servings', r.servings], ['Prep', r.preptime], ['Cook', r.cooktime]].filter(m => m[1]);
+    main.replaceChildren(h('article', {},
+      h('button', { class: 'btn back', type: 'button', onclick: () => { show(null); $('#q').focus(); } }, '← All recipes'),
+      h('h2', {}, r.title),
+      r.description && h('p', { class: 'desc' }, r.description),
+      meta.length && h('ul', { class: 'meta', 'aria-label': 'Details' }, meta.map(([k, v]) => h('li', {}, `${k}: ${v}`))),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn primary', type: 'button', onclick: () => openForm(r) }, 'Edit'),
+        h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print'),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => del(r) }, 'Delete')),
+      r.ingredients.length && [h('h3', {}, 'Ingredients'),
+        h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Ingredient'), h('th', { scope: 'col' }, 'Amount'))),
+          h('tbody', {}, r.ingredients.map(i => h('tr', {}, h('td', {}, i.item), h('td', {}, i.amount)))))],
+      r.steps.length && [h('h3', {}, 'Steps'), h('ol', { class: 'steps' }, r.steps.map(s => h('li', {}, s)))],
+      r.notes && [h('h3', {}, 'Notes'), h('p', { class: 'notes' }, r.notes)]
+    ));
+    if (focus) main.focus();
+  }
+  renderList();
+}
+
+function ingRow(i = { item: '', amount: '' }) {
+  const n = $('#ings').children.length + 1;
+  const row = h('div', { class: 'ing-row' },
+    h('input', { class: 'field', 'aria-label': `Ingredient ${n}`, value: i.item, 'data-k': 'item' }),
+    h('input', { class: 'field', 'aria-label': `Amount ${n}`, value: i.amount, 'data-k': 'amount' }),
+    h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ingredient ${n}`, onclick: () => row.remove() }, '✕'));
+  $('#ings').append(row);
+  return row;
+}
+function openForm(r) {
+  editingId = r ? r.id : null;
+  $('#dlgTitle').textContent = r ? 'Edit recipe' : 'Add recipe';
+  const f = $('#form'); f.reset();
+  for (const k of ['title', 'description', 'servings', 'preptime', 'cooktime', 'notes']) f.elements[k].value = r?.[k] || '';
+  f.elements.steps.value = (r?.steps || []).join('\n');
+  $('#ings').replaceChildren();
+  (r?.ingredients?.length ? r.ingredients : [undefined, undefined, undefined]).forEach(i => ingRow(i));
+  $('#dlg').showModal();
+  f.elements.title.focus();
+}
+$('#addIng').onclick = () => ingRow().querySelector('input').focus();
+$('#cancelBtn').onclick = () => $('#dlg').close();
+$('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, v = k => f.elements[k].value.trim();
+  const data = {
+    title: v('title'), description: v('description'), servings: v('servings'), preptime: v('preptime'), cooktime: v('cooktime'),
+    notes: v('notes'),
+    steps: v('steps').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean),
+    ingredients: [...$('#ings').children].map(row => ({
+      item: row.querySelector('[data-k=item]').value.trim(), amount: row.querySelector('[data-k=amount]').value.trim()
+    })).filter(i => i.item),
+  };
+  if (!data.title) return f.elements.title.focus();
+  if (editingId) Object.assign(recipes.find(x => x.id === editingId), data);
+  else recipes.push({ id: editingId = uid(), ...data });
+  save(); $('#dlg').close(); $('#q').value = ''; show(editingId, true); toast('Recipe saved');
+});
+function del(r) {
+  if (!confirm(`Delete “${r.title}”? This can't be undone (unless you have a backup).`)) return;
+  recipes = recipes.filter(x => x.id !== r.id); save(); show(null); toast('Recipe deleted'); $('#q').focus();
+}
+
+$('#addBtn').onclick = () => openForm(null);
+$('#q').addEventListener('input', renderList);
+$('#exportBtn').onclick = () => {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(recipes, null, 1)], { type: 'application/json' })),
+    download: `recipe-book-backup-${new Date().toISOString().slice(0, 10)}.json` });
+  a.click(); URL.revokeObjectURL(a.href); toast('Backup downloaded');
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data) || !data.every(r => r && typeof r.title === 'string')) throw new Error('Not a recipe backup');
+    const clean = data.map(r => ({
+      id: String(r.id || uid()), title: r.title, description: String(r.description || ''),
+      servings: String(r.servings || ''), preptime: String(r.preptime || ''), cooktime: String(r.cooktime || ''), notes: String(r.notes || ''),
+      steps: Array.isArray(r.steps) ? r.steps.map(String) : [],
+      ingredients: Array.isArray(r.ingredients) ? r.ingredients.map(i => ({ item: String(i?.item || ''), amount: String(i?.amount || '') })) : [],
+    }));
+    if (!confirm(`Replace your ${recipes.length} recipes with ${clean.length} from this backup?`)) return;
+    recipes = clean; save(); show(null); toast(`Restored ${clean.length} recipes`);
+  } catch (err) { alert('Could not read that file: ' + err.message); }
+};
+// first run: persist seed so ids stay stable
+if (!localStorage.getItem(KEY)) save();
+show(null);
+</script>
+</body>
+</html>
