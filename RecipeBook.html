@@ -200,17 +200,44 @@ function h(tag, attrs = {}, ...kids) {
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+// ---- One spelling per unit: "1 Kilo" / "1 kilogram" -> "1 Kg", "500grams" -> "500 g", "1 - 2" -> "1–2" ----
+const NUM = '\\d+(?:\\.\\d+)?[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛]';
+const UNITS = [ // [pattern, singular, plural]
+  ['kilos?|kilograms?|kgs?', 'Kg', 'Kg'], ['grams?|g', 'g', 'g'], ['ml|milliliters?|millilitres?', 'ml', 'ml'],
+  ['tablespoons?|tbsps?|tbs', 'tbsp', 'tbsp'], ['teaspoons?|tsps?', 'tsp', 'tsp'], ['cups?', 'cup', 'cups'],
+  ['ladles?', 'ladle', 'ladles'], ['cloves?', 'clove', 'cloves'], ['pieces?|pcs?', 'piece', 'pieces'],
+];
+const UNIT_RE = new RegExp(`(${NUM})(?:\\s*(?:[-–]|to)\\s*(${NUM}))?\\s*(${UNITS.map(u => u[0]).join('|')})\\b`, 'gi');
+function tidyUnits(text) {
+  return String(text)
+    .replace(UNIT_RE, (all, a, b, unit) => {
+      const u = UNITS.find(([p]) => new RegExp(`^(?:${p})$`, 'i').test(unit));
+      const many = b || (parseFloat(a) || 0) + (/[½¼¾⅓⅔⅛]$/.test(a) && /\d/.test(a) ? 1 : 0) > 1;
+      return `${a}${b ? '–' + b : ''} ${many ? u[2] : u[1]}`;
+    })
+    .replace(new RegExp(`(${NUM})\\s*-\\s*(${NUM})(?=\\s|$)`, 'g'), '$1–$2') // bare ranges "1 - 2"
+    .replace(/(\d)\s+–\s+(\d)/g, '$1–$2');
+}
+function tidyAmount(a) {
+  const t = tidyUnits(a).trim();
+  return t.charAt(0).toUpperCase() + t.slice(1); // "to taste" -> "To taste"
+}
+const tidyRecipe = r => ({ ...r, ingredients: r.ingredients.map(i => ({ ...i, amount: tidyAmount(i.amount) })), steps: r.steps.map(tidyUnits) });
+console.assert(['1 Kilo', '1 kilogram', '500grams', '½ Cup', '1½ cups', '2 Cups', '1 - 2', '3 - 5 pieces', '1 teaspoon', 'to taste', '2–3 tbsp', '1 Ladle', '200 ml', '1 sachet (8g)']
+  .map(tidyAmount).join('|') === '1 Kg|1 Kg|500 g|½ cup|1½ cups|2 cups|1–2|3–5 pieces|1 tsp|To taste|2–3 tbsp|1 ladle|200 ml|1 sachet (8 g)', 'tidyAmount self-check failed');
+
 let recipes = load();
 let currentId = null, editingId = null;
 
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return JSON.parse(raw).map(tidyRecipe);
   } catch (e) { console.error(e); }
-  return SEED.map(r => ({ id: uid(), ...r }));
+  return SEED.map(r => ({ id: uid(), ...tidyRecipe(r) }));
 }
 function save() {
+  recipes = recipes.map(tidyRecipe);
   try { localStorage.setItem(KEY, JSON.stringify(recipes)); }
   catch (e) { alert('Could not save — storage may be full or blocked. Use "Back up" to keep a copy.'); }
 }
@@ -544,7 +571,7 @@ $('#importFile').onchange = async e => {
   } catch (err) { alert('Could not read that file: ' + err.message); }
 };
 // first run: persist seed so ids stay stable
-if (!localStorage.getItem(KEY)) save();
+save(); // first run stores the seed; later runs store the unit cleanup
 // phone back button returns to the list instead of closing the app
 addEventListener('popstate', () => { show(null); $('aside').focus(); });
 show(null);
