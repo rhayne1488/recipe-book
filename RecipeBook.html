@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a3401c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recipes">
 <meta name="color-scheme" content="light dark">
 <title>Recipe Book</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
@@ -82,6 +87,14 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
   main{padding:1rem}
   .row3{grid-template-columns:1fr}
   .ing-row{grid-template-columns:1fr 6.5rem 44px}
+  header{padding:max(.6rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .6rem max(.75rem,env(safe-area-inset-left));gap:.5rem}
+  header h1{flex-basis:100%}
+  header .btn{flex:1 1 40%;padding:.45rem .6rem}
+  article h2{font-size:1.6rem}
+  dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+  form{height:100%;max-height:none}
+  .form-body{flex:1}
+  .form-foot{padding-bottom:max(1rem,env(safe-area-inset-bottom))}
 }
 @media print{
   header,aside,.actions,.back{display:none!important}
@@ -102,7 +115,7 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
   <input type="file" id="importFile" accept="application/json,.json" hidden>
 </header>
 <div class="layout" id="layout">
-  <aside aria-label="Recipes">
+  <aside aria-label="Recipes" tabindex="-1">
     <div class="search" role="search">
       <label for="q" class="sr-only">Search recipes</label>
       <input id="q" type="search" placeholder="Search name or ingredient…" autocomplete="off">
@@ -202,7 +215,7 @@ function renderList() {
   const shown = recipes.filter(r => matches(r, q)).sort((a, b) => a.title.localeCompare(b.title));
   $('#count').textContent = `${shown.length} of ${recipes.length} recipes`;
   $('#list').replaceChildren(...shown.map(r => h('li', {},
-    h('button', { type: 'button', 'aria-current': r.id === currentId ? 'true' : 'false', onclick: () => show(r.id, true) }, r.title))));
+    h('button', { type: 'button', 'aria-current': r.id === currentId ? 'true' : 'false', onclick: () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(r.id, true); } }, r.title))));
 }
 function show(id, focus) {
   currentId = id;
@@ -214,7 +227,7 @@ function show(id, focus) {
   } else {
     const meta = [['Servings', r.servings], ['Prep', r.preptime], ['Cook', r.cooktime]].filter(m => m[1]);
     main.replaceChildren(h('article', {},
-      h('button', { class: 'btn back', type: 'button', onclick: () => { show(null); $('#q').focus(); } }, '← All recipes'),
+      h('button', { class: 'btn back', type: 'button', onclick: () => history.state ? history.back() : show(null) }, '← All recipes'),
       h('h2', {}, r.title),
       r.description && h('p', { class: 'desc' }, r.description),
       meta.length && h('ul', { class: 'meta', 'aria-label': 'Details' }, meta.map(([k, v]) => h('li', {}, `${k}: ${v}`))),
@@ -345,7 +358,11 @@ $('#importFile').onchange = async e => {
 };
 // first run: persist seed so ids stay stable
 if (!localStorage.getItem(KEY)) save();
+// phone back button returns to the list instead of closing the app
+addEventListener('popstate', () => { show(null); $('aside').focus(); });
 show(null);
+// offline support when served over http(s); file:// can't use service workers
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
