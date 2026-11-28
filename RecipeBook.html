@@ -66,7 +66,12 @@ ol.steps li{margin-bottom:.6rem;padding-left:.25rem}
 .glist.edit{list-style:none;padding:0}
 .glist.edit li{display:flex;align-items:center}
 .glist.edit .field{min-height:40px;padding:.35rem .6rem;resize:none;overflow:hidden;line-height:1.4}
-.glist.edit .btn{min-height:40px}
+.glist.edit .btn{min-height:40px;white-space:nowrap}
+.glist.have{list-style:none;padding:0}
+.glist.have li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding:.2rem 0}
+.have-add{display:flex;gap:.5rem;margin-top:.75rem}
+.have-add .field{flex:1}
+p.hint{margin:.25rem 0 .5rem;font-size:.9rem}
 @media print{.glist.edit .btn,article > .btn{display:none}.glist.edit .field{border:0;padding:0;min-height:0}}
 dialog{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -366,16 +371,52 @@ function buildGrocery(rs) {
     const g = aisle(key);
     // Meats: full amount; Veg & Fruits: only real counts; Grocery: no amount
     const amt = g === 'Meats' ? combineAmounts(it.amounts) : g === 'Grocery' ? '' : combineAmounts(it.amounts.filter(isCount));
-    groups[g].push({ key, text: [it.name, amt, `(${it.from.join(', ')})`].filter(Boolean).join(' ') });
+    groups[g].push({ key, name: it.name, text: [it.name, amt, `(${it.from.join(', ')})`].filter(Boolean).join(' ') });
   }
   // apply the user's edits: changed text, removed lines, own lines
-  const ed = gEdits();
+  const ed = gEdits(), hidden = [];
   for (const [g, list] of Object.entries(groups)) {
-    groups[g] = list.filter(x => !ed.removed.includes(x.key)).map(x => ({ ...x, text: ed.text[x.key] ?? x.text }))
+    groups[g] = list.filter(x => !ed.removed.includes(x.key) && !(inPantry(x.key) && hidden.push(x.name))).map(x => ({ ...x, text: ed.text[x.key] ?? x.text }))
       .sort((a, b) => a.text.localeCompare(b.text))
       .concat(ed.added.filter(x => x.section === g).map(x => ({ key: x.id, text: x.text, own: true })));
   }
+  Object.defineProperty(groups, 'hidden', { value: hidden }); // non-enumerable: section loops skip it
   return groups;
+}
+// ---- Already have (pantry): matching items stay off the grocery list until marked "Ran out" ----
+const PKEY = 'recipeBook.pantry.v1';
+const pantry = () => JSON.parse(localStorage.getItem(PKEY) || '[]');
+const setPantry = l => localStorage.setItem(PKEY, JSON.stringify(l));
+const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim().replace(/(es|s)$/, ''); // "Eggs" == "egg"
+function inPantry(key) {
+  const p = new Set(pantry().map(norm));
+  // "salt and black pepper" is covered when you have both salt and black pepper
+  return p.has(norm(key)) || key.split(/\s+(?:and|&|or)\s+/).every(part => p.has(norm(part)));
+}
+function haveItem(name) {
+  name = name.replace(/\s+/g, ' ').trim();
+  if (!name) return;
+  if (!pantry().some(p => norm(p) === norm(name))) setPantry([...pantry(), name]);
+  show(GROCERY); toast(`${name} moved to Already have`);
+}
+function ranOut(name) {
+  setPantry(pantry().filter(p => norm(p) !== norm(name)));
+  show(GROCERY); toast(`${name} is back on the grocery list`);
+}
+function pantrySection(hidden) {
+  const names = [...new Set(recipes.flatMap(r => r.ingredients.map(i => cleanName(i.item))))].filter(Boolean).sort();
+  const hid = new Set(hidden.map(norm));
+  const usedNow = p => hid.has(norm(p)) || hidden.some(x => x.toLowerCase().split(/\s+(?:and|&|or)\s+/).some(part => norm(part) === norm(p)));
+  return [h('h3', { id: 'haveTitle' }, `Already have (${pantry().length})`),
+    h('p', { class: 'hint' }, 'These stay off the grocery list. Press “Ran out” to put one back.'),
+    h('ul', { class: 'glist have', 'aria-labelledby': 'haveTitle' }, pantry().slice().sort((a, b) => a.localeCompare(b)).map(p => h('li', {},
+      h('span', {}, p, usedNow(p) && h('span', { class: 'hint' }, ' · hidden from this list')),
+      h('button', { class: 'btn', type: 'button', 'aria-label': `Ran out of ${p}`, onclick: () => ranOut(p) }, 'Ran out')))),
+    h('form', { class: 'have-add', onsubmit: e => { e.preventDefault(); haveItem(e.target.elements.have.value); } },
+      h('label', { for: 'haveInput', class: 'sr-only' }, 'Add something you already have'),
+      h('input', { class: 'field', id: 'haveInput', name: 'have', list: 'ingNames', placeholder: 'Add something you have, e.g. Salt', autocomplete: 'off' }),
+      h('datalist', { id: 'ingNames' }, names.map(n => h('option', { value: n }))),
+      h('button', { class: 'btn', type: 'submit' }, 'Add'))];
 }
 const EKEY = 'recipeBook.groceryEdits.v1';
 const gEdits = () => ({ text: {}, removed: [], added: [], ...JSON.parse(localStorage.getItem(EKEY) || '{}') });
@@ -423,9 +464,11 @@ function renderGrocery() {
           h('textarea', { class: 'field', rows: 1, 'data-key': x.key, 'aria-label': `${g} item`, placeholder: 'Type an item…',
             onchange: e => editItem(x, e.target.value), oninput: e => fit(e.target),
             onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } }, x.text),
+          !x.own && h('button', { class: 'btn', type: 'button', title: 'I already have this', 'aria-label': `I already have ${x.name}`, onclick: () => haveItem(x.name) }, '✓ Have'),
           h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ${x.text || 'item'}`, onclick: () => removeItem(x) }, '✕')))),
         h('button', { class: 'btn', type: 'button', onclick: () => addItem(g) }, `+ Add item to ${g}`)])
-    ]));
+    ],
+    pantrySection(groups.hidden)));
   document.querySelectorAll('.glist.edit textarea').forEach(fit);
 }
 // grow a one-line textarea so long items wrap instead of being cut off
