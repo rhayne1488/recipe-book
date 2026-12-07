@@ -74,6 +74,9 @@ ol.steps li{margin-bottom:.6rem;padding-left:.25rem}
 .glist.have{list-style:none;padding:0}
 .glist.have li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding:.2rem 0}
 .have-add{display:flex;gap:.5rem;margin-top:.75rem}
+.as-text{margin-top:1.25rem}
+.as-text summary{cursor:pointer;font-weight:600;padding:.5rem 0}
+.as-text textarea{font-family:ui-monospace,Consolas,monospace;font-size:.9rem;min-height:12rem}
 .have-add .field{flex:1}
 p.hint{margin:.25rem 0 .5rem;font-size:.9rem}
 @media print{.glist.edit .btn,article > .btn{display:none}.glist.edit .field{border:0;padding:0;min-height:0}}
@@ -490,7 +493,8 @@ function renderGrocery() {
     h('h2', {}, 'Grocery list'),
     !rs.length ? h('p', { class: 'desc' }, 'Empty. Open a recipe and press “Add to grocery list”.') : [
       h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', type: 'button', onclick: () => navigator.clipboard.writeText(groceryText(rs, groups)).then(() => toast('Grocery list copied'), () => toast('Could not copy')) }, 'Copy list'),
+        h('button', { class: 'btn primary', type: 'button', onclick: async () => toast(await copyText(groceryText(rs, buildGrocery(rs))) ? 'Grocery list copied — paste it anywhere' : 'Copy blocked — use “Show as text” below') }, 'Copy list'),
+        navigator.share && h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ title: 'Grocery list', text: groceryText(rs, buildGrocery(rs)) }).catch(() => {}) }, 'Share…'),
         h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print'),
         hasEdits && h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Undo all your changes to this list?')) { setEdits({}); show(GROCERY); toast('Changes undone'); } } }, 'Undo my changes'),
         h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Clear the whole grocery list?')) { setGrocery([]); setEdits({}); show(GROCERY); toast('Grocery list cleared'); } } }, 'Clear list')),
@@ -504,10 +508,22 @@ function renderGrocery() {
             onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } }, x.text),
           !x.own && h('button', { class: 'btn', type: 'button', title: 'I already have this', 'aria-label': `I already have ${x.name}`, onclick: () => haveItem(x.name) }, '✓ Have'),
           h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ${x.text || 'item'}`, onclick: () => removeItem(x) }, '✕')))),
-        h('button', { class: 'btn', type: 'button', onclick: () => addItem(g) }, `+ Add item to ${g}`)])
+        h('button', { class: 'btn', type: 'button', onclick: () => addItem(g) }, `+ Add item to ${g}`)]),
+      h('details', { class: 'as-text', ontoggle: e => { if (e.target.open) e.target.querySelector('textarea').value = groceryText(rs, buildGrocery(rs)); } }, h('summary', {}, 'Show as text'),
+        h('label', { for: 'listText', class: 'sr-only' }, 'Grocery list as text'),
+        h('textarea', { class: 'field', id: 'listText', readonly: '', rows: 12, onfocus: e => e.target.select() }, groceryText(rs, groups)))
     ],
     pantrySection(groups.hidden)));
   document.querySelectorAll('.glist.edit textarea').forEach(fit);
+}
+// Clipboard API first; older execCommand copy when the browser blocks it
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = h('textarea', { readonly: '', style: 'position:fixed;top:0;left:0;opacity:0' }, text);
+  document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
 }
 // grow a one-line textarea so long items wrap instead of being cut off
 function fit(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
