@@ -71,6 +71,8 @@ ol.steps li{margin-bottom:.6rem;padding-left:.25rem}
 .glist.edit li{display:flex;align-items:center}
 .glist.edit .field{min-height:40px;padding:.35rem .6rem;resize:none;overflow:hidden;line-height:1.4}
 .glist.edit .btn{min-height:40px;white-space:nowrap}
+.glist.edit .tick{width:26px;height:26px;margin:0 .5rem 0 0;flex:0 0 auto;accent-color:var(--accent);cursor:pointer}
+.glist.edit li.done .field{text-decoration:line-through;opacity:.55}
 .glist.have{list-style:none;padding:0}
 .glist.have li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding:.2rem 0}
 .have-add{display:flex;gap:.5rem;margin-top:.75rem}
@@ -421,8 +423,18 @@ function buildGrocery(rs) {
       .sort((a, b) => a.text.localeCompare(b.text))
       .concat(ed.added.filter(x => x.section === g).map(x => ({ key: x.id, text: x.text, own: true })));
   }
+  const done = new Set(checked());
+  for (const l of Object.values(groups)) for (const x of l) x.done = done.has(x.key);
   Object.defineProperty(groups, 'hidden', { value: hidden }); // non-enumerable: section loops skip it
   return groups;
+}
+// ---- Tick off while shopping: keys of ticked lines ----
+const CKEY = 'recipeBook.checked.v1';
+const checked = () => JSON.parse(localStorage.getItem(CKEY) || '[]');
+const setChecked = l => localStorage.setItem(CKEY, JSON.stringify(l));
+function tick(x, on, li) {
+  setChecked(on ? [...new Set([...checked(), x.key])] : checked().filter(k => k !== x.key));
+  li.classList.toggle('done', on);
 }
 // ---- Already have (pantry): matching items stay off the grocery list until marked "Ran out" ----
 const PKEY = 'recipeBook.pantry.v1';
@@ -482,7 +494,7 @@ function addItem(section) {
 function groceryText(rs, groups) {
   return [rs.map(r => r.title).join('\n'),
     ...Object.entries(groups).map(([g, l]) => [g, l.filter(x => x.text)]).filter(([, l]) => l.length)
-      .map(([g, l]) => `${g}:\n${l.map(x => x.text).join('\n')}`)].join('\n\n');
+      .map(([g, l]) => `${g}:\n${l.map(x => (x.done ? '✓ ' : '') + x.text).join('\n')}`)].join('\n\n');
 }
 function renderGrocery() {
   const rs = grocery().map(id => recipes.find(r => r.id === id));
@@ -497,12 +509,15 @@ function renderGrocery() {
         navigator.share && h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ title: 'Grocery list', text: groceryText(rs, buildGrocery(rs)) }).catch(() => {}) }, 'Share…'),
         h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print'),
         hasEdits && h('button', { class: 'btn', type: 'button', onclick: () => { if (confirm('Undo all your changes to this list?')) { setEdits({}); show(GROCERY); toast('Changes undone'); } } }, 'Undo my changes'),
-        h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Clear the whole grocery list?')) { setGrocery([]); setEdits({}); show(GROCERY); toast('Grocery list cleared'); } } }, 'Clear list')),
+        checked().length > 0 && h('button', { class: 'btn', type: 'button', onclick: () => { setChecked([]); show(GROCERY); toast('All ticks cleared'); } }, 'Untick all'),
+        h('button', { class: 'btn danger', type: 'button', onclick: () => { if (confirm('Clear the whole grocery list?')) { setGrocery([]); setEdits({}); setChecked([]); show(GROCERY); toast('Grocery list cleared'); } } }, 'Clear list')),
       h('h3', {}, 'Recipes'),
       h('ul', { class: 'glist' }, rs.map(r => h('li', {}, r.title, ' ',
         h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ${r.title} from grocery list`, onclick: () => toggleGrocery(r) }, '✕')))),
       Object.entries(groups).map(([g, l]) => [h('h3', {}, g),
-        h('ul', { class: 'glist edit' }, l.map(x => h('li', {},
+        h('ul', { class: 'glist edit' }, l.map(x => h('li', { class: x.done ? 'done' : '' },
+          h('input', { type: 'checkbox', class: 'tick', checked: x.done ? '' : false, 'aria-label': `Got ${x.name || x.text || 'item'}`,
+            onchange: e => tick(x, e.target.checked, e.target.parentElement) }),
           h('textarea', { class: 'field', rows: 1, 'data-key': x.key, 'aria-label': `${g} item`, placeholder: 'Type an item…',
             onchange: e => editItem(x, e.target.value), oninput: e => fit(e.target),
             onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } } }, x.text),
