@@ -23,7 +23,7 @@
 }}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .skip{position:absolute;left:-999px;top:0;background:var(--panel);padding:.5rem 1rem;z-index:10}
 .skip:focus{left:.5rem;top:.5rem}
@@ -88,6 +88,31 @@ ol.steps li{margin-bottom:.6rem;padding-left:.25rem}
 .as-text textarea{font-family:ui-monospace,Consolas,monospace;font-size:.9rem;min-height:12rem}
 .have-add .field{flex:1}
 p.hint{margin:.25rem 0 .5rem;font-size:.9rem}
+.photo{display:block;width:100%;max-height:380px;object-fit:cover;border-radius:var(--radius);margin:.25rem 0 .75rem}
+.photo-row{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
+.photo-row img{width:96px;height:72px;object-fit:cover;border-radius:8px}
+.scaler{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:0 0 1rem}
+.scaler .btn{min-width:44px;font-size:1.2rem;padding:.2rem .6rem}
+.scaler .btn:disabled{opacity:.4;cursor:default}
+.scaler output{min-width:3ch;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.scaler .hint{flex-basis:100%;font-size:.85rem}
+.day select{max-width:22rem;margin-top:.25rem}
+.glist.plan{list-style:none;padding:0;margin:0}
+.glist.plan li{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.linkish{border:0;background:none;padding:.5rem 0;cursor:pointer;text-align:left;color:var(--accent);font-weight:600;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.cook{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;font-size:1.35rem;line-height:1.6}
+.cook-body{max-width:900px;margin:0 auto;padding:0 max(1rem,env(safe-area-inset-right)) 4rem max(1rem,env(safe-area-inset-left))}
+.cook-head{display:flex;gap:1rem;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--panel);padding:max(.75rem,env(safe-area-inset-top)) 0 .75rem;border-bottom:1px solid var(--line)}
+.cook-head h2{margin:0;font-size:1.7rem;line-height:1.2}
+.cook-ings{list-style:none;padding:0;margin:0}
+.cook .cook-ings label{display:flex;gap:.75rem;align-items:flex-start;font-weight:400;font-size:inherit;margin:.25rem 0;padding:.35rem 0;cursor:pointer}
+.cook-ings input{width:30px;height:30px;flex:0 0 auto;margin-top:.25rem;accent-color:var(--accent)}
+.cook-ings label:has(input:checked){text-decoration:line-through;opacity:.5}
+.cook-steps{padding-left:2.2rem}
+.cook-steps li{margin:.4rem 0}
+.cook-steps button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:.5rem .75rem;border-radius:var(--radius)}
+.cook-steps button:hover{background:var(--accent-soft)}
+.cook-steps button[aria-pressed="true"]{text-decoration:line-through;opacity:.45}
 @media print{.glist.edit .btn,article > .btn{display:none}.glist.edit .field{border:0;padding:0;min-height:0}}
 dialog{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -140,6 +165,7 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
   <button class="btn primary" id="addBtn" type="button">+ Add recipe</button>
   <button class="btn" id="pasteBtn" type="button">Paste recipe</button>
   <button class="btn" id="groceryBtn" type="button">🛒 Grocery list</button>
+  <button class="btn" id="planBtn" type="button">📅 Meal plan</button>
   <button class="btn" id="exportBtn" type="button">Back up</button>
   <button class="btn" id="importBtn" type="button">Restore</button>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
@@ -167,6 +193,12 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
       <input class="field" id="f-desc" name="description">
       <label for="f-tags">Tags <span class="hint">(comma separated, e.g. Pork, Soup)</span></label>
       <input class="field" id="f-tags" name="tags" autocomplete="off">
+      <label for="f-photo">Photo <span class="hint">(optional)</span></label>
+      <div class="photo-row">
+        <img id="f-photoPrev" alt="Photo preview" hidden>
+        <input type="file" id="f-photo" accept="image/*">
+        <button class="btn" type="button" id="f-photoDel" hidden>Remove photo</button>
+      </div>
       <div class="row3">
         <div><label for="f-serv">Servings</label><input class="field" id="f-serv" name="servings" placeholder="4–6"></div>
         <div><label for="f-prep">Prep time</label><input class="field" id="f-prep" name="preptime" placeholder="10 minutes"></div>
@@ -201,6 +233,7 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
     </div>
   </form>
 </dialog>
+<dialog id="cook" class="cook" aria-labelledby="cookTitle"></dialog>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 
 <script>
@@ -224,7 +257,7 @@ const NUM = '\\d+(?:\\.\\d+)?[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛]';
 const UNITS = [ // [pattern, singular, plural]
   ['kilos?|kilograms?|kgs?', 'Kg', 'Kg'], ['grams?|g', 'g', 'g'], ['ml|milliliters?|millilitres?', 'ml', 'ml'],
   ['tablespoons?|tbsps?|tbs', 'tbsp', 'tbsp'], ['teaspoons?|tsps?', 'tsp', 'tsp'], ['cups?', 'cup', 'cups'],
-  ['ladles?', 'ladle', 'ladles'], ['cloves?', 'clove', 'cloves'], ['pieces?|pcs?', 'piece', 'pieces'],
+  ['ladles?', 'ladle', 'ladles'], ['cloves?', 'clove', 'cloves'], ['pieces?|pcs?', 'piece', 'pieces'], ['packs?', 'pack', 'packs'], ['cans?', 'can', 'cans'], ['sachets?', 'sachet', 'sachets'],
 ];
 const UNIT_RE = new RegExp(`(${NUM})(?:\\s*(?:[-–]|to)\\s*(${NUM}))?\\s*(${UNITS.map(u => u[0]).join('|')})\\b`, 'gi');
 function tidyUnits(text) {
@@ -266,10 +299,10 @@ function load() {
   } catch (e) { console.error(e); }
   return SEED.map(r => ({ id: uid(), ...tidyRecipe(r) }));
 }
-function save() {
+function save(quiet) {
   recipes = recipes.map(tidyRecipe);
-  try { localStorage.setItem(KEY, JSON.stringify(recipes)); }
-  catch (e) { alert('Could not save — storage may be full or blocked. Use "Back up" to keep a copy.'); }
+  try { localStorage.setItem(KEY, JSON.stringify(recipes)); return true; }
+  catch (e) { if (!quiet) alert('Could not save — storage may be full or blocked. Use "Back up" to keep a copy.'); return false; }
 }
 function toast(msg) {
   const s = $('#status'); s.textContent = msg; s.classList.add('show');
@@ -311,22 +344,32 @@ function show(id, focus) {
   currentId = id;
   const r = recipes.find(x => x.id === id);
   const main = $('#main');
-  $('#layout').classList.toggle('viewing', !!r || id === GROCERY);
-  if (id === GROCERY) {
-    renderGrocery();
+  $('#layout').classList.toggle('viewing', !!r || id === GROCERY || id === PLAN);
+  if (id === GROCERY || id === PLAN) {
+    id === GROCERY ? renderGrocery() : renderPlan();
     if (focus) main.focus();
   } else if (!r) {
     main.replaceChildren(h('p', { class: 'empty' }, recipes.length ? 'Pick a recipe from the list.' : 'No recipes yet. Click “Add recipe”.'));
   } else {
-    const meta = [['Servings', r.servings], ['Prep', r.preptime], ['Cook', r.cooktime]].filter(m => m[1]);
+    const f = scaleOf(r.id);
+    const resize = d => { const i = SIZES.indexOf(f); setScale(r.id, SIZES[Math.min(SIZES.length - 1, Math.max(0, (i < 0 ? 1 : i) + d))]); show(r.id); document.querySelector(`[data-size="${d}"]`)?.focus(); };
+    const meta = [['Servings', scaleAmount(r.servings, f)], ['Prep', r.preptime], ['Cook', r.cooktime]].filter(m => m[1]);
     main.replaceChildren(h('article', {},
       h('button', { class: 'btn back', type: 'button', onclick: () => history.state ? history.back() : show(null) }, '← All recipes'),
       h('h2', {}, r.title),
+      r.photo && h('img', { class: 'photo', src: r.photo, alt: `Photo of ${r.title}` }),
       r.description && h('p', { class: 'desc' }, r.description),
       r.tags.length > 0 && h('ul', { class: 'tags', 'aria-label': 'Tags' }, r.tags.map(t => h('li', {}, t))),
       meta.length && h('ul', { class: 'meta', 'aria-label': 'Details' }, meta.map(([k, v]) => h('li', {}, `${k}: ${v}`))),
+      h('div', { class: 'scaler', role: 'group', 'aria-label': 'Recipe size' },
+        h('span', {}, 'Make'),
+        h('button', { class: 'btn', type: 'button', 'data-size': '-1', 'aria-label': 'Make less', disabled: f <= SIZES[0], onclick: () => resize(-1) }, '−'),
+        h('output', { 'aria-live': 'polite' }, `${fmtNum(f)}×`),
+        h('button', { class: 'btn', type: 'button', 'data-size': '1', 'aria-label': 'Make more', disabled: f >= SIZES.at(-1), onclick: () => resize(1) }, '+'),
+        f !== 1 && h('span', { class: 'hint' }, 'Ingredients and grocery list are scaled; numbers in the steps are for 1×.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', type: 'button', onclick: () => openForm(r) }, 'Edit'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => cook(r) }, '👩‍🍳 Cook'),
+        h('button', { class: 'btn', type: 'button', onclick: () => openForm(r) }, 'Edit'),
         h('button', { class: 'btn', type: 'button', 'aria-pressed': String(r.fav), onclick: () => toggleFav(r) }, r.fav ? '★ Favorite' : '☆ Favorite'),
         h('button', { class: 'btn', type: 'button', 'aria-pressed': String(grocery().includes(r.id)), onclick: () => toggleGrocery(r) },
           grocery().includes(r.id) ? '✓ In grocery list' : '🛒 Add to grocery list'),
@@ -334,7 +377,7 @@ function show(id, focus) {
         h('button', { class: 'btn danger', type: 'button', onclick: () => del(r) }, 'Delete')),
       r.ingredients.length && [h('h3', {}, 'Ingredients'),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Ingredient'), h('th', { scope: 'col' }, 'Amount'))),
-          h('tbody', {}, r.ingredients.map(i => h('tr', {}, h('td', {}, i.item), h('td', {}, i.amount)))))],
+          h('tbody', {}, r.ingredients.map(i => h('tr', {}, h('td', {}, i.item), h('td', {}, scaleAmount(i.amount, f))))))],
       r.steps.length && [h('h3', {}, 'Steps'), h('ol', { class: 'steps' }, r.steps.map(s => h('li', {}, s)))],
       r.notes && [h('h3', {}, 'Notes'), h('p', { class: 'notes' }, r.notes)]
     ));
@@ -359,11 +402,27 @@ function openForm(r) {
   for (const k of ['title', 'description', 'servings', 'preptime', 'cooktime', 'notes']) f.elements[k].value = r?.[k] || '';
   f.elements.steps.value = (r?.steps || []).join('\n');
   f.elements.tags.value = (r?.tags || []).join(', ');
+  pendingPhoto = undefined; photoPreview(r?.photo);
   $('#ings').replaceChildren();
   (r?.ingredients?.length ? r.ingredients : [undefined, undefined, undefined]).forEach(i => ingRow(i));
   $('#dlg').showModal();
   f.elements.title.focus();
 }
+// ---- Photos: shrunk to 720px JPEG so they fit in browser storage (~5 MB total) ----
+let pendingPhoto; // undefined = keep as is, '' = remove, data URL = new photo
+function photoPreview(src) { const img = $('#f-photoPrev'); img.hidden = !src; img.src = src || ''; $('#f-photoDel').hidden = !src; }
+async function shrinkPhoto(file, max = 720) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = h('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+$('#f-photo').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try { pendingPhoto = await shrinkPhoto(file); photoPreview(pendingPhoto); } catch { alert('Could not read that picture.'); }
+};
+$('#f-photoDel').onclick = () => { pendingPhoto = ''; $('#f-photo').value = ''; photoPreview(''); $('#f-photo').focus(); };
 $('#addIng').onclick = () => ingRow().querySelector('input').focus();
 $('#cancelBtn').onclick = () => $('#dlg').close();
 $('#form').addEventListener('submit', e => {
@@ -380,9 +439,15 @@ $('#form').addEventListener('submit', e => {
   };
   if (!data.title) return f.elements.title.focus();
   if (!editingId && !data.tags.length) data.tags = autoTags(data); // new recipe with no tags typed
+  if (pendingPhoto !== undefined) data.photo = pendingPhoto;
+  const oldPhoto = editingId ? recipes.find(x => x.id === editingId).photo : undefined;
   if (editingId) Object.assign(recipes.find(x => x.id === editingId), data);
   else recipes.push({ id: editingId = uid(), ...data });
-  save(); $('#dlg').close(); $('#q').value = ''; show(editingId, true); toast('Recipe saved');
+  if (!save(true)) { // storage full: keep the recipe, drop the new photo
+    recipes.find(x => x.id === editingId).photo = oldPhoto;
+    if (save()) alert('Saved, but the photo did not fit in storage. Try a smaller photo or remove photos from other recipes.');
+  }
+  $('#dlg').close(); $('#q').value = ''; show(editingId, true); toast('Recipe saved');
 });
 function del(r) {
   if (!confirm(`Delete “${r.title}”? This can't be undone (unless you have a backup).`)) return;
@@ -420,6 +485,16 @@ function fmtNum(n) {
   const f = Object.entries(FRAC).find(([, v]) => Math.abs(v - rest) < .01);
   return rest < .01 ? String(whole) : f ? (whole || '') + f[0] : String(+n.toFixed(2));
 }
+// ---- Serving scaler: one factor per recipe; scales amounts on screen, in cooking mode and on the grocery list ----
+const SKEY = 'recipeBook.scale.v1', SIZES = [0.5, 1, 1.5, 2, 3, 4];
+const scales = () => JSON.parse(localStorage.getItem(SKEY) || '{}');
+const scaleOf = id => scales()[id] || 1;
+function setScale(id, f) { const s = scales(); if (f === 1) delete s[id]; else s[id] = f; localStorage.setItem(SKEY, JSON.stringify(s)); }
+// "1½ cups" ×2 -> "3 cups"; "4–6" ×2 -> "8–12"; words ("To taste") stay
+function scaleAmount(a, f) {
+  if (f === 1 || !a) return a;
+  return tidyUnits(String(a).replace(/(\d+(?:\.\d+)?)?([½¼¾⅓⅔⅛])?/g, (m, d, fr) => m ? fmtNum(((+d || 0) + (FRAC[fr] || 0)) * f) : m));
+}
 function combineAmounts(list) {
   // add up every amount per unit ("1 Kg" + "1 Kg" + "500 g" -> "2.5 Kg"); keep other text ("As needed") once
   const sums = new Map(), label = new Map(), other = new Map();
@@ -440,14 +515,17 @@ function cleanName(item) {
 const isCount = a => /^\s*[\d½¼¾⅓⅔⅛]/.test(a); // drops "As needed", "To taste", "for garnish"
 function buildGrocery(rs) {
   const items = new Map();
-  for (const r of rs) for (const i of r.ingredients) {
-    const name = cleanName(i.item);
-    const key = name.toLowerCase();
-    if (!key || /^water\b/.test(key)) continue; // nobody buys water
-    if (!items.has(key)) items.set(key, { name, amounts: [], from: [] });
-    const it = items.get(key);
-    it.amounts.push(i.amount);
-    if (!it.from.includes(r.title)) it.from.push(r.title);
+  for (const r of rs) {
+    const f = scaleOf(r.id), from = f === 1 ? r.title : `${r.title} ×${fmtNum(f)}`;
+    for (const i of r.ingredients) {
+      const name = cleanName(i.item);
+      const key = name.toLowerCase();
+      if (!key || /^water\b/.test(key)) continue; // nobody buys water
+      if (!items.has(key)) items.set(key, { name, amounts: [], from: [] });
+      const it = items.get(key);
+      it.amounts.push(scaleAmount(i.amount, f));
+      if (!it.from.includes(from)) it.from.push(from);
+    }
   }
   const groups = { 'Meats': [], 'Vegetables & Fruits': [], 'Grocery': [] };
   for (const [key, it] of items) {
@@ -585,6 +663,57 @@ function fit(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight +
 $('#groceryBtn').onclick = () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(GROCERY, true); };
 setGrocery(grocery());
 
+// ---- Weekly meal plan: { Monday: [recipe ids], ... } ----
+const PLAN = 'plan', MKEY = 'recipeBook.plan.v1';
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function plan() {
+  const p = JSON.parse(localStorage.getItem(MKEY) || '{}');
+  return Object.fromEntries(DAYS.map(d => [d, (p[d] || []).filter(id => recipes.some(r => r.id === id))]));
+}
+const setPlan = p => localStorage.setItem(MKEY, JSON.stringify(p));
+function renderPlan() {
+  const p = plan(), byId = id => recipes.find(r => r.id === id), week = [...new Set(Object.values(p).flat())];
+  const sorted = recipes.slice().sort((a, b) => a.title.localeCompare(b.title));
+  $('#main').replaceChildren(h('article', {},
+    h('button', { class: 'btn back', type: 'button', onclick: () => history.state ? history.back() : show(null) }, '← All recipes'),
+    h('h2', {}, 'Meal plan'),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn primary', type: 'button', disabled: !week.length, onclick: () => {
+        setGrocery([...new Set([...grocery(), ...week])]); show(PLAN); toast(`${week.length} recipes are on the grocery list`); } }, '🛒 Add whole week to grocery list'),
+      h('button', { class: 'btn danger', type: 'button', disabled: !week.length, onclick: () => {
+        if (confirm('Clear the whole week?')) { setPlan({}); show(PLAN); toast('Week cleared'); } } }, 'Clear week')),
+    DAYS.map(d => h('section', { class: 'day', 'aria-labelledby': `day-${d}` },
+      h('h3', { id: `day-${d}` }, d),
+      p[d].length > 0 && h('ul', { class: 'glist plan' }, p[d].map((id, n) => h('li', {},
+        h('button', { class: 'linkish', type: 'button', onclick: () => { history.pushState({ recipe: 1 }, ''); show(id, true); } }, byId(id).title),
+        h('button', { class: 'btn', type: 'button', 'aria-label': `Remove ${byId(id).title} from ${d}`,
+          onclick: () => { p[d].splice(n, 1); setPlan(p); show(PLAN); document.getElementById(`add-${d}`).focus(); } }, '✕')))),
+      h('select', { class: 'field', id: `add-${d}`, 'aria-label': `Add a dish to ${d}`, onchange: e => {
+        if (!e.target.value) return; p[d].push(e.target.value); setPlan(p); show(PLAN); document.getElementById(`add-${d}`).focus(); } },
+        h('option', { value: '' }, '+ Add a dish…'), sorted.map(r => h('option', { value: r.id }, r.title)))))));
+}
+$('#planBtn').onclick = () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(PLAN, true); };
+
+// ---- Cooking mode: big text, tick ingredients and steps, screen stays on ----
+let wake = null;
+async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if ($('#cook').open && document.visibilityState === 'visible') keepAwake(); });
+function cook(r) {
+  const f = scaleOf(r.id), d = $('#cook');
+  const flip = e => { const b = e.currentTarget; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); };
+  d.replaceChildren(h('div', { class: 'cook-body' },
+    h('div', { class: 'cook-head' },
+      h('h2', { id: 'cookTitle' }, r.title, f !== 1 && h('span', { class: 'hint' }, ` (${fmtNum(f)}×)`)),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => d.close() }, 'Exit')),
+    r.ingredients.length > 0 && [h('h3', {}, 'Ingredients'),
+      h('ul', { class: 'cook-ings' }, r.ingredients.map(i => h('li', {},
+        h('label', {}, h('input', { type: 'checkbox' }), h('span', {}, i.item, i.amount && h('b', {}, ` — ${scaleAmount(i.amount, f)}`))))))],
+    r.steps.length > 0 && [h('h3', {}, 'Steps'), h('p', { class: 'hint' }, 'Tap a step when it’s done.'),
+      h('ol', { class: 'cook-steps' }, r.steps.map(s => h('li', {}, h('button', { type: 'button', 'aria-pressed': 'false', onclick: flip }, s))))]));
+  d.showModal(); keepAwake();
+}
+$('#cook').addEventListener('close', () => { wake?.release().catch(() => {}); wake = null; });
+
 $('#addBtn').onclick = () => openForm(null);
 
 // Turns pasted text (same layout as the recipe docx) into a recipe object.
@@ -630,8 +759,12 @@ $('#pasteForm').addEventListener('submit', e => {
   toast(`Found ${r.ingredients.length} ingredients and ${r.steps.length} steps — check and save`);
 });
 $('#q').addEventListener('input', renderList);
+// ---- Back up / Restore: one file with recipes (incl. photos, tags, favorites) and everything else ----
+const EXTRAS = [['grocery', GKEY, true], ['groceryEdits', EKEY, false], ['pantry', PKEY, true], ['checked', CKEY, true], ['scale', SKEY, false], ['plan', MKEY, false]];
 $('#exportBtn').onclick = () => {
-  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(recipes, null, 1)], { type: 'application/json' })),
+  const data = { app: 'recipe-book', version: 2, exported: new Date().toISOString(), recipes,
+    ...Object.fromEntries(EXTRAS.map(([k, key]) => [k, JSON.parse(localStorage.getItem(key) || 'null')])) };
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })),
     download: `recipe-book-backup-${new Date().toISOString().slice(0, 10)}.json` });
   a.click(); URL.revokeObjectURL(a.href); toast('Backup downloaded');
 };
@@ -641,15 +774,26 @@ $('#importFile').onchange = async e => {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
-    if (!Array.isArray(data) || !data.every(r => r && typeof r.title === 'string')) throw new Error('Not a recipe backup');
-    const clean = data.map(r => ({
+    const list = Array.isArray(data) ? data : data?.recipes; // old backups are just the recipe array
+    if (!Array.isArray(list) || !list.every(r => r && typeof r.title === 'string')) throw new Error('Not a recipe backup');
+    const clean = list.map(r => ({
       id: String(r.id || uid()), title: r.title, description: String(r.description || ''),
       servings: String(r.servings || ''), preptime: String(r.preptime || ''), cooktime: String(r.cooktime || ''), notes: String(r.notes || ''),
       steps: Array.isArray(r.steps) ? r.steps.map(String) : [],
       ingredients: Array.isArray(r.ingredients) ? r.ingredients.map(i => ({ item: String(i?.item || ''), amount: String(i?.amount || '') })) : [],
+      fav: !!r.fav, ...(Array.isArray(r.tags) && { tags: r.tags.map(String) }),
+      ...(typeof r.photo === 'string' && r.photo.startsWith('data:image/') && { photo: r.photo }),
     }));
-    if (!confirm(`Replace your ${recipes.length} recipes with ${clean.length} from this backup?`)) return;
-    recipes = clean; save(); show(null); toast(`Restored ${clean.length} recipes`);
+    // only parts with the right shape are restored; anything else is left as it is
+    const extras = Array.isArray(data) ? [] : EXTRAS.filter(([k, , arr]) => arr
+      ? Array.isArray(data[k]) && data[k].every(x => typeof x === 'string')
+      : data[k] && typeof data[k] === 'object' && !Array.isArray(data[k]));
+    if (!confirm(`Replace your ${recipes.length} recipes with ${clean.length} from this backup?` +
+      (extras.length ? ' Your grocery list, “Already have”, meal plan and recipe sizes will be replaced too.' : ''))) return;
+    recipes = clean;
+    if (!save()) return;
+    for (const [k, key] of extras) localStorage.setItem(key, JSON.stringify(data[k]));
+    setGrocery(grocery()); show(null); toast(`Restored ${clean.length} recipes`);
   } catch (err) { alert('Could not read that file: ' + err.message); }
 };
 // first run: persist seed so ids stay stable
