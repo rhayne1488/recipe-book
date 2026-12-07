@@ -48,6 +48,13 @@ aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-
 #list li > button:first-child{flex:1;min-width:0}
 #list button.cart{flex:0 0 44px;width:44px;text-align:center;padding:0;border:1px solid transparent}
 #list button.cart[aria-pressed="true"]{color:var(--accent);font-weight:700;border-color:var(--line)}
+#list button.star{font-size:1.2rem;color:var(--muted)}
+#list button.star[aria-pressed="true"]{border-color:transparent;color:#e0a400}
+#chips{display:flex;gap:.4rem;flex-wrap:wrap;padding:0 .75rem .5rem}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:.25rem .7rem;min-height:36px;cursor:pointer;font-size:.88rem}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.tags{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .75rem;padding:0;list-style:none}
+.tags li{border:1px solid var(--line);border-radius:999px;padding:.1rem .6rem;font-size:.85rem;color:var(--muted)}
 main{overflow:auto;padding:1.5rem 2rem 3rem}
 article{max-width:760px}
 article h2{font-size:2rem;line-height:1.2;margin:.2rem 0 .4rem}
@@ -143,6 +150,7 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
       <label for="q" class="sr-only">Search recipes</label>
       <input id="q" type="search" placeholder="Search name or ingredient…" autocomplete="off">
     </div>
+    <div id="chips" role="group" aria-label="Filter recipes"></div>
     <p id="count" aria-live="polite"></p>
     <ul id="list"></ul>
   </aside>
@@ -157,6 +165,8 @@ legend{font-weight:600;font-size:.9rem;margin:.75rem 0 .25rem}
       <input class="field" id="f-title" name="title" required>
       <label for="f-desc">Short description <span class="hint">(optional)</span></label>
       <input class="field" id="f-desc" name="description">
+      <label for="f-tags">Tags <span class="hint">(comma separated, e.g. Pork, Soup)</span></label>
+      <input class="field" id="f-tags" name="tags" autocomplete="off">
       <div class="row3">
         <div><label for="f-serv">Servings</label><input class="field" id="f-serv" name="servings" placeholder="4–6"></div>
         <div><label for="f-prep">Prep time</label><input class="field" id="f-prep" name="preptime" placeholder="10 minutes"></div>
@@ -231,7 +241,18 @@ function tidyAmount(a) {
   const t = tidyUnits(a).trim();
   return t.charAt(0).toUpperCase() + t.slice(1); // "to taste" -> "To taste"
 }
-const tidyRecipe = r => ({ ...r, ingredients: r.ingredients.map(i => ({ ...i, amount: tidyAmount(i.amount) })), steps: r.steps.map(tidyUnits) });
+const tidyRecipe = r => ({ ...r, fav: !!r.fav, tags: Array.isArray(r.tags) ? r.tags : autoTags(r),
+  ingredients: r.ingredients.map(i => ({ ...i, amount: tidyAmount(i.amount) })), steps: r.steps.map(tidyUnits) });
+// first-time tags guessed from the title and ingredients; editable in the recipe form
+function autoTags(r) {
+  const title = r.title.toLowerCase();
+  const all = (title + ' ' + r.ingredients.map(i => i.item).join(' ')).toLowerCase()
+    .replace(/fish sauce|(chicken|pork|beef)( or pork)? (broth|cube|stock|powder)/g, '');
+  return [[/pork|baboy|liempo/, 'Pork'], [/chicken|manok/, 'Chicken'], [/beef|baka/, 'Beef'], [/bangus|milkfish|tilapia|\bfish\b/, 'Fish']]
+    .filter(([re]) => re.test(all)).map(([, t]) => t)
+    .concat([[/sinigang|tinola|nilaga|sopas|soup/, 'Soup'], [/sitaw|monggo|gulay|vegetable/, 'Vegetables'], [/fried/, 'Fried'], [/spicy|bicol/, 'Spicy']]
+      .filter(([re]) => re.test(title)).map(([, t]) => t));
+}
 console.assert(['1 Kilo', '1 kilogram', '500grams', '½ Cup', '1½ cups', '2 Cups', '1 - 2', '3 - 5 pieces', '1 teaspoon', 'to taste', '2–3 tbsp', '1 Ladle', '200 ml', '1 sachet (8g)']
   .map(tidyAmount).join('|') === '1 Kg|1 Kg|500 g|½ cup|1½ cups|2 cups|1–2|3–5 pieces|1 tsp|To taste|2–3 tbsp|1 ladle|200 ml|1 sachet (8 g)', 'tidyAmount self-check failed');
 
@@ -257,16 +278,30 @@ function toast(msg) {
 
 function matches(r, q) {
   if (!q) return true;
-  const hay = [r.title, r.description, ...r.ingredients.map(i => i.item)].join(' ').toLowerCase();
+  const hay = [r.title, r.description, ...r.tags, ...r.ingredients.map(i => i.item)].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+}
+let filter = null; // null | FAV | a tag
+const FAV = '★ Favorites';
+function toggleFav(r) {
+  r.fav = !r.fav; save(); show(currentId);
+  toast(r.fav ? `${r.title} added to favorites` : `${r.title} removed from favorites`);
+  document.querySelector(`[data-fav="${r.id}"]`)?.focus();
 }
 function renderList() {
   const q = $('#q').value.trim();
-  const shown = recipes.filter(r => matches(r, q)).sort((a, b) => a.title.localeCompare(b.title));
-  $('#count').textContent = `${shown.length} of ${recipes.length} recipes`;
+  const tags = [...new Set(recipes.flatMap(r => r.tags))].sort();
+  if (filter && filter !== FAV && !tags.includes(filter)) filter = null;
+  $('#chips').replaceChildren(...[FAV, ...tags].map(t => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(filter === t),
+    onclick: () => { filter = filter === t ? null : t; renderList(); document.querySelector(`#chips [data-t="${t}"]`)?.focus(); }, 'data-t': t }, t)));
+  const shown = recipes.filter(r => matches(r, q) && (!filter || (filter === FAV ? r.fav : r.tags.includes(filter))))
+    .sort((a, b) => (b.fav - a.fav) || a.title.localeCompare(b.title));
+  $('#count').textContent = `${shown.length} of ${recipes.length} recipes${filter ? ` · ${filter}` : ''}`;
   const inList = new Set(grocery());
   $('#list').replaceChildren(...shown.map(r => h('li', {},
     h('button', { type: 'button', 'aria-current': r.id === currentId ? 'true' : 'false', onclick: () => { if (!history.state) history.pushState({ recipe: 1 }, ''); show(r.id, true); } }, r.title),
+    h('button', { type: 'button', class: 'cart star', 'data-fav': r.id, 'aria-pressed': String(r.fav), 'aria-label': `Favorite ${r.title}`,
+      title: r.fav ? 'Favorite (tap to remove)' : 'Add to favorites', onclick: () => toggleFav(r) }, r.fav ? '★' : '☆'),
     h('button', { type: 'button', class: 'cart', 'data-cart': r.id, 'aria-pressed': String(inList.has(r.id)),
       'aria-label': inList.has(r.id) ? `Remove ${r.title} from grocery list` : `Add ${r.title} to grocery list`,
       title: inList.has(r.id) ? 'In grocery list (tap to remove)' : 'Add to grocery list',
@@ -288,9 +323,11 @@ function show(id, focus) {
       h('button', { class: 'btn back', type: 'button', onclick: () => history.state ? history.back() : show(null) }, '← All recipes'),
       h('h2', {}, r.title),
       r.description && h('p', { class: 'desc' }, r.description),
+      r.tags.length > 0 && h('ul', { class: 'tags', 'aria-label': 'Tags' }, r.tags.map(t => h('li', {}, t))),
       meta.length && h('ul', { class: 'meta', 'aria-label': 'Details' }, meta.map(([k, v]) => h('li', {}, `${k}: ${v}`))),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', type: 'button', onclick: () => openForm(r) }, 'Edit'),
+        h('button', { class: 'btn', type: 'button', 'aria-pressed': String(r.fav), onclick: () => toggleFav(r) }, r.fav ? '★ Favorite' : '☆ Favorite'),
         h('button', { class: 'btn', type: 'button', 'aria-pressed': String(grocery().includes(r.id)), onclick: () => toggleGrocery(r) },
           grocery().includes(r.id) ? '✓ In grocery list' : '🛒 Add to grocery list'),
         h('button', { class: 'btn', type: 'button', onclick: () => print() }, 'Print'),
@@ -321,6 +358,7 @@ function openForm(r) {
   const f = $('#form'); f.reset();
   for (const k of ['title', 'description', 'servings', 'preptime', 'cooktime', 'notes']) f.elements[k].value = r?.[k] || '';
   f.elements.steps.value = (r?.steps || []).join('\n');
+  f.elements.tags.value = (r?.tags || []).join(', ');
   $('#ings').replaceChildren();
   (r?.ingredients?.length ? r.ingredients : [undefined, undefined, undefined]).forEach(i => ingRow(i));
   $('#dlg').showModal();
@@ -334,12 +372,14 @@ $('#form').addEventListener('submit', e => {
   const data = {
     title: v('title'), description: v('description'), servings: v('servings'), preptime: v('preptime'), cooktime: v('cooktime'),
     notes: v('notes'),
+    tags: [...new Set(v('tags').split(',').map(t => t.trim()).filter(Boolean).map(t => t.charAt(0).toUpperCase() + t.slice(1)))],
     steps: v('steps').split('\n').map(s => s.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean),
     ingredients: [...$('#ings').children].map(row => ({
       item: row.querySelector('[data-k=item]').value.trim(), amount: row.querySelector('[data-k=amount]').value.trim()
     })).filter(i => i.item),
   };
   if (!data.title) return f.elements.title.focus();
+  if (!editingId && !data.tags.length) data.tags = autoTags(data); // new recipe with no tags typed
   if (editingId) Object.assign(recipes.find(x => x.id === editingId), data);
   else recipes.push({ id: editingId = uid(), ...data });
   save(); $('#dlg').close(); $('#q').value = ''; show(editingId, true); toast('Recipe saved');
